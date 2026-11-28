@@ -18,7 +18,7 @@
   Revision 5 (28 Nov 2026), review fixes F5-1 … F5-9: more units, decimal quantities, duplicate keeps the new
   quantity, near-duplicate warning, unread Activity badge, Undo for Delete / Clear, shorter and smaller toasts,
   empty-list wording, Edit / Delete wording unified. Marked "rev 5".
-  Revision 6 (28 Nov 2026), accessibility fixes A6-01 … A6-19 from the C8 text-scaling check (B6): at 200 % text the
+  Revision 6 (28 Nov 2026), accessibility fixes A6-01 … A6-20 from the C8 text-scaling check (B6): at 200 % text the
   header name broke one letter per line, the filter chips, tab bar, card metadata, session banner, Finish dialog and
   family selector ran off screen. Layout now reflows instead; font sizes are rem so the phone's text setting
   (Android font size, iOS Dynamic Type, browser font size) actually changes them. Appearance at normal text size is
@@ -448,10 +448,11 @@ html,body{margin:0;background:var(--rv-panel);font-family:var(--font-family)}
 /* A6-04 Tab bar: icon and label stack inside a tab; tabs wrap to a second row when the labels grow */
 .tabbar{display:flex;flex-wrap:wrap}
 .tab{flex:1 1 5em;min-width:0;flex-wrap:wrap;text-align:center;overflow-wrap:anywhere}
-.tab-badge{height:auto;min-height:var(--size-icon);min-width:max(var(--size-icon),1.67em)}
+.tab-badge{height:auto;min-height:var(--size-icon);min-width:max(var(--size-icon),1.67em);white-space:nowrap;overflow-wrap:normal}   /* A6-20: "9+" stays on one line */
 /* A6-17 Unread badge sits on the bell icon's corner, so it can't cover the "Activity" label when text grows */
 .tab-ic{position:relative;display:inline-grid;place-items:center;flex:none}
-.tab-ic .tab-badge{top:calc(var(--space-2) * -1 - var(--border-2));inset-inline-start:calc(100% - var(--space-2))}
+.tab-ic .tab-badge{top:calc(var(--space-2) * -1 - var(--border-2));inset-inline-start:calc(100% - var(--space-4))}   /* A6-20: 8 pt further onto the bell so it clears the "A" of Activity at normal size (seen on iPhone) */
+.tab-ic .tab-badge.badge-wide:not(.badge-start){inset-inline-start:auto;inset-inline-end:calc(var(--space-1) * -1)}   /* A6-20: "9+" grows over the bell, not the label */
 .tab-ic .tab-badge.badge-start{inset-inline-start:auto;inset-inline-end:calc(100% - var(--space-2))}   /* large text: badge on the bell's other side, away from the label (set by fitDock) */
 /* A6-18 Large-text layout switch: fitDock() adds .big-text to the app when body text is more than 1.2 × its normal size.
    Used only where a two-column grid can't reflow on its own. */
@@ -1595,6 +1596,7 @@ function fitDock() {
   view.querySelectorAll('.tab-ic .tab-badge').forEach(bd => {
     const label = bd.closest('.tab').querySelector('.tab-ic + span');
     bd.classList.toggle('badge-start', !!label && parseFloat(getComputedStyle(label).fontSize) > 14 * 1.2);
+    bd.classList.toggle('badge-wide', bd.textContent.trim().length > 1);   // A6-20
   });
 }
 window.addEventListener('resize', fitDock);
