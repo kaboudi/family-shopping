@@ -18,7 +18,7 @@
   Revision 5 (28 Nov 2026), review fixes F5-1 … F5-9: more units, decimal quantities, duplicate keeps the new
   quantity, near-duplicate warning, unread Activity badge, Undo for Delete / Clear, shorter and smaller toasts,
   empty-list wording, Edit / Delete wording unified. Marked "rev 5".
-  Revision 6 (28 Nov 2026), accessibility fixes A6-01 … A6-18 from the C8 text-scaling check (B6): at 200 % text the
+  Revision 6 (28 Nov 2026), accessibility fixes A6-01 … A6-19 from the C8 text-scaling check (B6): at 200 % text the
   header name broke one letter per line, the filter chips, tab bar, card metadata, session banner, Finish dialog and
   family selector ran off screen. Layout now reflows instead; font sizes are rem so the phone's text setting
   (Android font size, iOS Dynamic Type, browser font size) actually changes them. Appearance at normal text size is
@@ -444,7 +444,7 @@ html,body{margin:0;background:var(--rv-panel);font-family:var(--font-family)}
 /* A6-03 Filter chips: four equal chips in a row at normal size; wrap to two (or one) per row as the text grows.
    The wrap point is set in em, so it moves with each chip's own text size. */
 .chips{display:flex;flex-wrap:wrap}
-.chips .chip{flex:1 1 4.5em;min-width:0;overflow-wrap:anywhere}
+.chips .chip{flex:1 1 4.5em;min-width:min-content}   /* A6-19: a chip is never narrower than its longest word, so "Unavailable" and "Purchased" never break mid-word (seen on iPhone) */
 /* A6-04 Tab bar: icon and label stack inside a tab; tabs wrap to a second row when the labels grow */
 .tabbar{display:flex;flex-wrap:wrap}
 .tab{flex:1 1 5em;min-width:0;flex-wrap:wrap;text-align:center;overflow-wrap:anywhere}
