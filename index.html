@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+<meta name="theme-color" content="#F6F8F5"/><!-- = --color-bg; meta tags can't read CSS variables -->
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="Family List"/>
+<meta name="format-detection" content="telephone=no"/>
+<title>Family Shopping List — Functional Prototype (rung 3, Fresh Market)</title>
+<!--
+  CMPT 622 · Family Shopping List · rung-3 functional prototype.
+  Built from the rung-2 high-fidelity screens. Revision 4 (27 Nov 2026), from the updated paper sketches:
+  selected main list = #19 (was #1), selected Shopping Mode = #20 (was #6) with a Finish confirmation,
+  #4 / #7 / #18 updated, #21 (shopping paused by another member) added. Changes are marked "rev 4" (R4-xx).
+  Revision 5 (28 Nov 2026), review fixes F5-1 … F5-9: more units, decimal quantities, duplicate keeps the new
+  quantity, near-duplicate warning, unread Activity badge, Undo for Delete / Clear, shorter and smaller toasts,
+  empty-list wording, Edit / Delete wording unified. Marked "rev 5".
+  Revision 6 (28 Nov 2026), accessibility fixes A6-01 … A6-18 from the C8 text-scaling check (B6): at 200 % text the
+  header name broke one letter per line, the filter chips, tab bar, card metadata, session banner, Finish dialog and
+  family selector ran off screen. Layout now reflows instead; font sizes are rem so the phone's text setting
+  (Android font size, iOS Dynamic Type, browser font size) actually changes them. Appearance at normal text size is
+  unchanged. Marked "rev 6".
+  Alternatives #1 / #6 / #10 / #11 and the rung-1 wireframes are NOT implemented.
+  Tokens and component CSS are copied unchanged from rung 2; additions are marked "rung 3" and listed in the report (D-xx).
+  Application data: section 1 of the script below (createInitialData). Business rules: section 2.
+  AI-assisted proposal — subject to independent team verification, accessibility testing and approval.
+-->
+<style>
+:root{
+  /* --- Specified tokens (brief, used exactly) --- */
+  --color-brand-primary:#26734D;      /* brand/primary */
+  --color-brand-primary-dark:#194D34; /* brand/primary-dark */
+  --color-brand-tint:#E8F3EC;         /* brand/tint */
+  --color-ink-1:#18251E;              /* ink/1 */
+  --color-ink-2:#49574F;              /* ink/2 */
+  --color-ink-3:#626E65;              /* ink/3 */
+  --color-line:#DCE4DE;               /* line */
+  --color-surface:#FFFFFF;            /* surface */
+  --color-bg:#F6F8F5;                 /* bg */
+  --color-success:#1E7A4F;            /* success */
+  --color-warning:#A65312;            /* warning */
+  --color-error:#B3261E;              /* error */
+  --color-information:#245C9C;        /* information */
+
+  --font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Arabic",Arial,sans-serif;
+  /* rev 6 (A6-01): same sizes as before (12/13/14/16/18/22 px at the default 16 px), now in rem so they follow the user's text setting */
+  --font-size-xs:0.75rem; --font-size-sm:0.8125rem; --font-size-md:0.875rem; --font-size-lg:1rem; --font-size-xl:1.125rem; --font-size-2xl:1.375rem;
+  --font-weight-regular:400; --font-weight-medium:500; --font-weight-semibold:600; --font-weight-bold:700;
+
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px;
+  --radius-sm:8px; --radius-md:12px; --radius-lg:16px;
+  --screen-width:376px;
+
+  /* --- ADDITIONAL tokens (not in the brief; reported in the Token Table, pending team approval) --- */
+  --border-1:1px; --border-2:2px; --border-4:4px;
+  --size-touch:44px; --size-icon-sm:16px; --size-icon:20px; --size-icon-lg:48px; --size-pill:28px; --size-tabbar:64px;
+  --line-height-tight:1.2; --line-height-body:1.4;
+  --focus-width:3px; --focus-offset:2px;
+
+  /* --- Semantic aliases (no new values; they only point at tokens above) --- */
+  --focus-color:var(--color-brand-primary-dark);
+  --control-border:var(--color-ink-3);           /* essential control boundaries (line fails 3:1) */
+  --text-on-fill:var(--color-surface);           /* text on primary / error / toast fills */
+
+  /* --- Layout constants inherited unchanged from the approved rung-1 frames (not design tokens) --- */
+  --layout-screen-min-h:812px; --layout-actions-col:96px; --layout-btn-sm-min:76px;
+  --layout-frow-label:118px; --layout-frow-wide:150px; --layout-wide-btn:62%;
+  --layout-ph-w:132px; --layout-ph-h:96px; --layout-progress-h:12px;
+
+  /* --- Review chrome only (outside the app frames) --- */
+  --rv-page:#FFFFFF; --rv-panel:#ECECEC; --rv-panel-2:#F4F4F4; --rv-ink:#111111; --rv-muted:#333333; --rv-rule:#555555; --rv-dash:#777777;
+}
+
+*{box-sizing:border-box}
+/* ================= APP — SHARED COMPONENT STYLES ================= */
+.scr{position:relative;width:var(--screen-width);min-height:var(--layout-screen-min-h);border:var(--border-1) solid var(--control-border);border-radius:var(--radius-lg);
+  background:var(--color-bg);color:var(--color-ink-1);display:flex;flex-direction:column;
+  font:var(--font-weight-regular) var(--font-size-lg)/var(--line-height-body) var(--font-family);text-align:start;flex:none}
+.scr[role="dialog"]{background:var(--color-surface)}
+.scr p,.scr h1,.scr h2{margin:0}
+.scr button{font-family:inherit;color:var(--color-ink-1);cursor:default}
+.scr [data-act]{cursor:pointer}
+.scr :focus-visible{outline:var(--focus-width) solid var(--focus-color);outline-offset:var(--focus-offset)}
+.scr-body{padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-3);flex:1;min-height:0}
+.ic{width:var(--size-icon);height:var(--size-icon);flex:none}
+.ic-s{width:var(--size-icon-sm);height:var(--size-icon-sm)}
+[dir="rtl"] .flip{transform:scaleX(-1)}
+
+
+/* text content (replaces rung-1 placeholder bars) */
+.line{display:flex;align-items:center;gap:var(--space-1);min-width:0}
+.line.flexwrap{flex-wrap:wrap;gap:var(--space-2)}
+.v{min-width:0;overflow-wrap:anywhere}
+.v-user{font-weight:var(--font-weight-semibold);color:var(--color-ink-1)}
+.v-guide{font-size:var(--font-size-md);color:var(--color-ink-2)}
+.v-prod{font-size:var(--font-size-lg);font-weight:var(--font-weight-semibold);color:var(--color-ink-1);line-height:var(--line-height-tight)}
+.v-qty{font-size:var(--font-size-md);color:var(--color-ink-2)}
+.v-name{font-size:var(--font-size-md);font-weight:var(--font-weight-semibold);color:var(--color-ink-2)}
+.v-time{font-size:var(--font-size-md);color:var(--color-ink-2)}
+.v-text{font-size:var(--font-size-lg);color:var(--color-ink-1)}
+.v-text b{font-weight:var(--font-weight-bold)}
+.v-count{font-weight:var(--font-weight-bold);color:var(--color-ink-1)}
+.lbl{font-size:var(--font-size-md);color:var(--color-ink-3);white-space:nowrap}
+.lbl.strong{color:var(--color-ink-1);font-weight:var(--font-weight-semibold)}
+.sep{color:var(--color-ink-3);font-size:var(--font-size-md)}
+.card-b .sep{margin-inline-start:calc(var(--space-1) * -1);font-size:var(--font-size-lg)}
+
+/* header */
+.hdr{display:flex;flex-direction:column;gap:var(--space-1)}
+.hdr-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:var(--size-touch)}
+.title{font-size:var(--font-size-2xl);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight);color:var(--color-ink-1)}
+.h2{font-size:var(--font-size-xl);font-weight:var(--font-weight-bold);line-height:var(--line-height-tight);margin-top:var(--space-1) !important;color:var(--color-ink-1)}
+.user{gap:var(--space-2)}
+.user .ic{color:var(--color-ink-2)}
+
+/* buttons: secondary (default) / primary / destructive */
+.btn{min-height:var(--size-touch);padding:0 var(--space-2);border:var(--border-1) solid var(--control-border);border-radius:var(--radius-sm);background:var(--color-surface);
+  color:var(--color-ink-1);font-size:var(--font-size-lg);font-weight:var(--font-weight-semibold);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);line-height:var(--line-height-tight);text-align:center}
+@media (hover:hover){.btn:hover{background:var(--color-bg)}}
+.btn-sm{font-size:var(--font-size-md);padding:0 var(--space-3);min-width:var(--layout-btn-sm-min)}
+.scr .btn.primary{background:var(--color-brand-primary);color:var(--text-on-fill);border:var(--border-2) solid var(--color-brand-primary)}
+@media (hover:hover){.scr .btn.primary:hover{background:var(--color-brand-primary-dark);border-color:var(--color-brand-primary-dark)}}
+.scr .btn.danger{color:var(--color-error);border-color:var(--color-error)}
+/* Tonal (green) — Mark as Purchased only: green used as a tinted, bordered button rather than a solid fill,
+   so it reads as an action and not as the Purchased status (team feedback 26 Nov, revision 2) */
+.scr .btn.tonal{background:var(--color-brand-tint);color:var(--color-brand-primary-dark);border:var(--border-2) solid var(--color-brand-primary);font-weight:var(--font-weight-bold)}
+@media (hover:hover){.scr .btn.tonal:hover{border-color:var(--color-brand-primary-dark)}}
+.scr .btn.danger-fill{background:var(--color-error);color:var(--text-on-fill);border:var(--border-2) solid var(--color-error);font-weight:var(--font-weight-bold)}
+.btn.primary .ic,.btn.danger-fill .ic{color:var(--text-on-fill)}
+.icon-btn{width:var(--size-touch);height:var(--size-touch);display:inline-grid;place-items:center;border:var(--border-1) solid var(--control-border);border-radius:var(--radius-sm);background:var(--color-surface);padding:0;color:var(--color-ink-1)}
+@media (hover:hover){.icon-btn:hover{background:var(--color-bg)}}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);align-items:stretch}
+.btn-row.bottom{margin-top:auto}
+.btn.full{width:100%}
+.center{display:flex;justify-content:center;margin-top:var(--space-1)}
+.wide-btn{min-width:var(--layout-wide-btn)}
+
+/* filter chips (single select) */
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-1)}
+.chip{min-height:var(--size-touch);padding:0 var(--space-1);font-size:var(--font-size-sm);font-weight:var(--font-weight-medium);border:var(--border-1) solid var(--control-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-ink-1)}
+.scr .chip[aria-pressed="true"]{background:var(--color-brand-primary);border:var(--border-2) solid var(--color-brand-primary-dark);color:var(--text-on-fill);font-weight:var(--font-weight-bold)}
+.scr .chip:focus-visible{outline-offset:var(--border-1)}
+
+/* form fields, dropdowns, quantity selector */
+.field{min-height:var(--size-touch);border:var(--border-1) solid var(--control-border);border-radius:var(--radius-sm);padding:0 var(--space-3);display:flex;align-items:center;gap:var(--space-2);
+  background:var(--color-surface);width:100%;font-size:var(--font-size-lg);text-align:start;color:var(--color-ink-1)}
+.field .caret{margin-inline-start:auto;color:var(--color-ink-2)}
+.field .ph{color:var(--color-ink-3)}
+.field.readonly{border-style:dashed;background:var(--color-bg)}
+.form{display:flex;flex-direction:column;gap:var(--space-3)}
+.form.spread{gap:var(--space-5);padding:var(--space-3) 0 var(--space-4)}
+.fgroup{display:flex;flex-direction:column;gap:var(--space-2)}
+.flabel{font-size:var(--font-size-lg);font-weight:var(--font-weight-semibold);color:var(--color-ink-1)}
+.flabel .opt{font-weight:var(--font-weight-regular);color:var(--color-ink-3);font-size:var(--font-size-sm)}
+.frow{display:grid;grid-template-columns:var(--layout-frow-label) 1fr;gap:var(--space-2);align-items:center}
+.frow.wide{grid-template-columns:1fr var(--layout-frow-wide)}
+.stepper{display:flex;align-items:center;gap:var(--space-2)}
+.step{width:var(--size-touch);height:var(--size-touch);flex:none;display:grid;place-items:center;border:var(--border-1) solid var(--control-border);border-radius:var(--radius-sm);background:var(--color-surface);padding:0;color:var(--color-ink-1)}
+@media (hover:hover){.step:not([disabled]):hover{background:var(--color-bg)}}
+.step[disabled]{border-style:dashed;border-color:var(--color-ink-3);color:var(--color-ink-3);background:var(--color-bg);cursor:not-allowed}
+.stepper .val{justify-content:center;font-weight:var(--font-weight-semibold)}
+.dd{position:relative;width:100%}
+.menu{position:absolute;top:calc(100% + var(--space-1));inset-inline:0;z-index:8;background:var(--color-surface);border:var(--border-1) solid var(--control-border);border-radius:var(--radius-sm);margin:0;padding:var(--space-1) 0;list-style:none}
+.menu button{width:100%;min-height:var(--size-touch);display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-3);border:0;background:var(--color-surface);font:inherit;font-size:var(--font-size-lg);text-align:start;cursor:pointer;color:var(--color-ink-1)}
+.menu button[aria-selected="true"]{background:var(--color-brand-tint);font-weight:var(--font-weight-bold);color:var(--color-brand-primary-dark)}
+.menu button .ic{margin-inline-start:auto}
+.menu button:focus-visible{outline-offset:calc(var(--focus-width) * -1)}
+
+/* cards */
+.list{display:flex;flex-direction:column;gap:var(--space-3)}
+.card{border:var(--border-1) solid var(--color-line);border-radius:var(--radius-md);padding:var(--space-3);display:flex;gap:var(--space-3);background:var(--color-surface)}
+.card.col{flex-direction:column;gap:var(--space-1)}
+.stack{display:flex;flex-direction:column;gap:var(--space-1);flex:1;min-width:0}
+.stack > .pill,.stack > .sv > .pill{margin-top:var(--space-1)}
+.actions-col{display:flex;flex-direction:column;gap:var(--space-2);align-items:stretch}
+.act-gap{display:block;height:var(--size-touch)}
+.card-b{flex-direction:column;gap:var(--space-2)}
+.gap-l{gap:var(--space-3)}
+.card-c{flex-direction:column;gap:var(--space-3)}
+.card-c-top{display:flex;gap:var(--space-2);align-items:flex-start}
+.indent{padding-inline-start:var(--space-3)}
+.card-h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-3);align-items:center}
+.card-h > .line{grid-column:1}
+.card-h .span2{grid-column:1 / -1;flex-wrap:wrap}
+.card-h .btn{grid-column:2;grid-row:1 / span 2;align-self:start}
+.card-s{align-items:flex-start;padding:var(--space-3)}
+.card-s .actions-col{width:var(--layout-actions-col);flex:none}
+.card-s .actions-col .btn-sm{width:100%;min-width:0;font-size:var(--font-size-sm);padding:var(--space-1);min-height:var(--size-touch)}
+.member{justify-content:space-between;align-items:center;min-height:calc(var(--size-touch) + var(--space-2))}
+.card.member.current{border:var(--border-2) solid var(--color-brand-primary);background:var(--color-brand-tint)}
+.member .you{display:inline-flex;align-items:center;gap:var(--space-1);font-weight:var(--font-weight-bold);color:var(--color-brand-primary-dark)}
+.member .role{color:var(--color-ink-2);font-size:var(--font-size-md)}
+.card.member .v-user{font-size:var(--font-size-lg)}
+.spaced{margin-top:var(--space-2)}
+
+/* status indicators — colour + icon + label + border style (solid / double / dashed) */
+.pill{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--size-pill);padding:0 var(--space-3) 0 var(--space-2);border-radius:var(--radius-lg);font-size:var(--font-size-sm);font-weight:var(--font-weight-bold);
+  border:var(--border-2) solid var(--color-information);color:var(--color-information);background:var(--color-surface);align-self:flex-start;white-space:nowrap;line-height:var(--line-height-tight)}
+.pill.purchased{border:var(--border-4) double var(--color-success);color:var(--color-success)}
+.pill.unavail{border:var(--border-2) dashed var(--color-warning);color:var(--color-warning)}
+
+/* shopping session */
+.session{border:var(--border-2) solid var(--color-brand-primary);background:var(--color-brand-tint);border-radius:var(--radius-md);padding:var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)}
+.session-status{display:flex;align-items:center;gap:var(--space-2);font-weight:var(--font-weight-bold);color:var(--color-ink-1)}
+.session-status .ic{color:var(--color-brand-primary-dark)}
+.progress{border:var(--border-1) solid var(--control-border);border-radius:var(--radius-sm);overflow:hidden;background:var(--color-surface)}
+.progress svg{display:block;width:100%;height:var(--layout-progress-h)}
+.progress .pfill{fill:var(--color-brand-primary)}
+.progress .ptrack{fill:none;stroke:none}
+.other-shopper{display:flex;align-items:center;gap:var(--space-2);font-weight:var(--font-weight-semibold);min-height:var(--size-pill);color:var(--color-ink-1)}
+.other-shopper .ic{color:var(--color-information)}
+.other-shopper .v-user{font-weight:var(--font-weight-bold)}
+
+/* empty states */
+.empty{display:flex;flex-direction:column;align-items:center;gap:var(--space-4);text-align:center;padding:var(--space-5) 0}
+.empty.tall{padding-top:calc(var(--space-5) * 2)}
+.ph-img{width:var(--layout-ph-w);height:var(--layout-ph-h);border-radius:var(--radius-lg);background:var(--color-brand-tint);display:grid;place-items:center;color:var(--color-brand-primary-dark)}
+.ph-img .ic{width:var(--size-icon-lg);height:var(--size-icon-lg)}
+.empty-msg{font-size:var(--font-size-xl);font-weight:var(--font-weight-bold);color:var(--color-ink-1)}
+.empty-msg .sub{font-size:var(--font-size-lg);font-weight:var(--font-weight-medium);color:var(--color-ink-2);margin-top:var(--space-1)}
+
+/* confirmation dialogs */
+.dlg-msg{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3) 0 var(--space-2);font-size:var(--font-size-lg);color:var(--color-ink-2)}
+.dlg-msg .line{display:block}
+.dlg-msg .item,.q{color:var(--color-ink-1);font-weight:var(--font-weight-semibold)}
+
+/* bottom action zone + bottom navigation */
+.actbar{padding:var(--space-3) var(--space-4);border-top:var(--border-1) solid var(--color-line);background:var(--color-surface)}
+.actbar > span{display:contents}
+.actbar .btn{padding:0 var(--space-1)}
+.actbar.single{display:flex;justify-content:center;gap:var(--space-3)}
+.actbar.single .btn{width:calc(50% - var(--space-3) / 2)}
+.tabbar{display:grid;grid-template-columns:repeat(4,1fr);border-top:var(--border-1) solid var(--color-line);margin-top:auto}
+.tab{min-height:var(--size-tabbar);display:flex;align-items:center;justify-content:center;gap:var(--space-1);font-size:var(--font-size-md);font-weight:var(--font-weight-medium);
+  background:var(--color-surface);border:0;border-top:var(--border-4) solid transparent;border-inline-end:var(--border-1) solid var(--color-line);padding:0 var(--space-1)}
+.scr .tab{color:var(--color-ink-2)}
+.tab:first-child{border-end-start-radius:calc(var(--radius-lg) - var(--border-1))}
+.tab:last-child{border-end-end-radius:calc(var(--radius-lg) - var(--border-1));border-inline-end:0}
+.scr .tab[aria-current="page"]{background:var(--color-brand-tint);border-top-color:var(--color-brand-primary);color:var(--color-brand-primary-dark);font-weight:var(--font-weight-bold)}
+.scr .tab:focus-visible{outline-offset:calc((var(--focus-width) + var(--border-1)) * -1)}
+
+/* feedback toast (documented in #6 and #13) */
+.toast{display:none;position:absolute;inset-inline:var(--space-4);bottom:calc(var(--size-tabbar) + var(--space-4));z-index:9;min-height:calc(var(--size-touch) + var(--space-1));padding:var(--space-3) var(--space-4);
+  border-radius:var(--radius-sm);background:var(--color-ink-1);color:var(--text-on-fill);font-size:var(--font-size-md);font-weight:var(--font-weight-semibold);align-items:center;gap:var(--space-2)}
+.toast.show,.show-toasts .toast{display:flex}
+.scr:has(.actbar) .toast{bottom:calc(var(--size-tabbar) + var(--size-touch) + var(--space-3) * 2 + var(--space-4))}
+
+/* rev 6 (A6-12): two orphaned declaration fragments that stood here were removed; they made the browser drop the
+   ".user" rule below. Nothing on screen used them. */
+
+.user{flex:none}
+.user .v{white-space:nowrap;overflow-wrap:normal;font-size:var(--font-size-md)}
+.other-shopper bdi{margin-inline-start:calc(var(--space-1) * -1)}
+
+.sv-text{display:inline-flex;align-items:center;min-width:0;flex:1}
+/* =====================================================================
+   FUNCTIONAL-PROTOTYPE ADDITIONS (rung 3)
+   Only token references; no new colours, sizes, spacing or radii.
+   Each rule is listed in the structural diff (D-xx) for team approval.
+   ===================================================================== */
+/* D-01 (rev 2) The page scrolls as one document (reliable on iOS Safari and Android Chrome);
+   the bottom dock (action zone + tab bar + toast) stays pinned to the screen bottom. */
+.scr{width:min(var(--screen-width),100%);min-height:min(var(--layout-screen-min-h),100vh);min-height:min(var(--layout-screen-min-h),100dvh)}
+.view{display:contents}
+.dock{position:sticky;bottom:0;z-index:6;display:flex;flex-direction:column;margin-top:auto;
+  border-end-start-radius:calc(var(--radius-lg) - var(--border-1));border-end-end-radius:calc(var(--radius-lg) - var(--border-1))}
+.dock .tabbar{margin-top:0}
+.scr [tabindex="-1"]:focus{outline:none}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.scr button,.scr input,.scr [role="option"]{touch-action:manipulation}
+
+/* D-02 Real text inputs inside the approved field component (A-07, A-08) */
+.field-input{-webkit-appearance:none;appearance:none;border-radius:0;flex:1;min-width:0;width:0;align-self:stretch;border:0;background:transparent;padding:0;margin:0;
+  font:inherit;font-size:var(--font-size-lg);color:var(--color-ink-1);outline:none}
+.field-input::placeholder{color:var(--color-ink-3);opacity:1}
+.scr .field-input:focus-visible{outline:none}
+.field:focus-within{outline:var(--focus-width) solid var(--focus-color);outline-offset:var(--focus-offset)}
+
+/* D-03 Validation state: thicker error border + alert icon + text (not colour alone) */
+.scr .field.invalid{border:var(--border-2) solid var(--color-error)}
+.field-error{display:flex;align-items:flex-start;gap:var(--space-1);margin:0;font-size:var(--font-size-md);
+  font-weight:var(--font-weight-semibold);color:var(--color-error);line-height:var(--line-height-body)}
+.field-error .ic{margin-top:var(--border-2)}
+
+/* D-04 Combobox options reuse the approved menu option style */
+.menu [role="option"]{width:100%;min-height:var(--size-touch);display:flex;align-items:center;gap:var(--space-2);padding:0 var(--space-3);
+  font-size:var(--font-size-lg);color:var(--color-ink-1);background:var(--color-surface);cursor:pointer}
+.menu [role="option"][aria-selected="true"]{background:var(--color-brand-tint);font-weight:var(--font-weight-bold);color:var(--color-brand-primary-dark)}
+.menu [role="option"] .lbl{margin-inline-start:auto;font-weight:var(--font-weight-regular)}
+.menu.scroll{max-height:calc(var(--size-touch) * 5 + var(--space-2));overflow-y:auto}
+.menu [role="option"].opt-add{font-weight:var(--font-weight-semibold);border-bottom:var(--border-1) solid var(--color-line)}   /* rev 4.1 */
+.menu [role="option"].opt-add .ic{color:var(--color-brand-primary-dark)}
+.menu .menu-empty{padding:var(--space-2) var(--space-3);font-size:var(--font-size-md);color:var(--color-ink-2)}
+
+/* D-05 (rev 2) Toast: dark-green success / red error fill (existing tokens), lives in the dock */
+#app .toast{position:absolute;bottom:calc(100% + var(--space-4));inset-inline:var(--space-4);background:var(--color-brand-primary-dark);pointer-events:none}
+#app .toast.error{background:var(--color-error)}
+#app .dock.dlg .toast{bottom:calc(100% + var(--size-tabbar) + var(--space-4))}
+.toast .ic{color:var(--text-on-fill)}
+
+/* D-15 (rev 2) Family members as a plain, non-interactive list (rows did not need to look tappable) */
+.member-list{list-style:none;margin:0;padding:0 var(--space-3);background:var(--color-surface);border:var(--border-1) solid var(--color-line);border-radius:var(--radius-md)}
+.member-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);min-height:var(--size-touch);padding:var(--space-2) 0;border-top:var(--border-1) solid var(--color-line)}
+.member-row:first-child{border-top:0}
+.member-row .v-user{font-size:var(--font-size-lg);font-weight:var(--font-weight-regular)}
+.member-row.current .v-user{font-weight:var(--font-weight-bold)}
+.member-row .you{display:inline-flex;align-items:center;gap:var(--space-1);font-weight:var(--font-weight-bold);color:var(--color-brand-primary-dark)}
+.member-row .role{color:var(--color-ink-2);font-size:var(--font-size-md)}
+
+.sr-only{position:absolute !important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+
+/* =====================================================================
+   rev 4 (27 Nov 2026) — components from hi-fi #18–#21 and #7 (tokens only)
+   ===================================================================== */
+/* R4-01 Item card with icon actions (#19, #18, #21) */
+.card-i{align-items:flex-start;gap:var(--space-2)}
+.ico-acts{display:flex;gap:var(--space-2);flex:none}
+.scr .icon-btn.danger{color:var(--color-error);border-color:var(--color-error)}
+.scr .icon-btn.warn{color:var(--color-warning)}
+.line.meta{flex-direction:column;align-items:flex-start;gap:0}
+.line.meta .mrow{display:flex;flex-wrap:wrap;column-gap:var(--space-1)}
+.line.meta .grp{display:inline-flex;gap:var(--space-1);white-space:nowrap}
+.v-meta{font-size:var(--font-size-md);color:var(--color-ink-2)}
+.card-i .pill{white-space:normal;margin-top:var(--space-1)}
+/* R4-02 Filter chips with counts */
+.chips.counted .chip{line-height:var(--line-height-tight);padding:var(--space-1)}
+.chip .cnt{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* R4-03 Another member's session banner (#18 shopping, #21 paused = dashed) */
+.banner{border:var(--border-2) solid var(--color-information);background:var(--color-surface);border-radius:var(--radius-md);padding:var(--space-3);display:flex;flex-direction:column;gap:var(--space-2)}
+.banner.paused{border-style:dashed}
+.banner-top{display:flex;align-items:center;gap:var(--space-2)}
+.avatar{width:var(--size-pill);height:var(--size-pill);border-radius:var(--radius-lg);background:var(--color-information);color:var(--text-on-fill);display:grid;place-items:center;font-size:var(--font-size-sm);font-weight:var(--font-weight-bold);flex:none}
+.banner .who{font-weight:var(--font-weight-bold);color:var(--color-ink-1);flex:1;display:inline-flex;align-items:center;gap:var(--space-1)}
+.banner .who .ic{color:var(--color-information)}
+.banner .since{font-size:var(--font-size-md);color:var(--color-ink-2);white-space:nowrap}
+.banner .sum,.session .sum{font-size:var(--font-size-md);color:var(--color-ink-2)}
+.banner .sum b,.session .sum b{color:var(--color-ink-1)}
+.banner .progress .pfill{fill:var(--color-information)}
+.act-note{display:block;font-size:var(--font-size-sm);color:var(--color-ink-2);text-align:center;margin-top:var(--space-2)}
+.actbar.one .btn{width:100%}
+/* R4-04 Empty list with explanatory feature cards (#7) */
+.empty.compact{padding:var(--space-2) 0 0;gap:var(--space-2)}
+.empty .lead{font-size:var(--font-size-md);color:var(--color-ink-2);font-weight:var(--font-weight-regular);margin-top:var(--space-1)}
+.feat{flex-direction:row;align-items:flex-start;gap:var(--space-3)}
+.feat-n{width:var(--size-pill);height:var(--size-pill);border-radius:var(--radius-lg);background:var(--color-brand-tint);border:var(--border-2) solid var(--color-brand-primary);color:var(--color-brand-primary-dark);display:grid;place-items:center;font-size:var(--font-size-sm);font-weight:var(--font-weight-bold);flex:none}
+.feat-t{font-weight:var(--font-weight-semibold);color:var(--color-ink-1)}
+.feat-d{font-size:var(--font-size-md);color:var(--color-ink-2)}
+/* R4-05 Sectioned checklist (#20) */
+.guide-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);font-size:var(--font-size-md);color:var(--color-ink-2)}
+.guide-row .gi{display:inline-flex;align-items:center;gap:var(--space-1)}
+.guide-row .gbox{width:var(--size-icon-sm);height:var(--size-icon-sm);border:var(--border-2) solid var(--control-border);border-radius:var(--border-4);flex:none}
+.guide-row .ic{color:var(--color-warning)}
+.sec{display:flex;flex-direction:column;gap:var(--space-2)}
+.sec .list{gap:var(--space-2)}
+.sec-empty{font-size:var(--font-size-md);color:var(--color-ink-3)}
+.sec .btn.full{justify-content:flex-start;padding:0 var(--space-3)}
+.chk-row{align-items:center;gap:var(--space-1);padding:var(--space-2) var(--space-2) var(--space-2) var(--space-1)}
+.chk-row .stack{gap:0}
+.chk-row[data-status="unavail"]{border:var(--border-2) dashed var(--color-warning)}
+.cbox{width:var(--size-touch);height:var(--size-touch);flex:none;display:grid;place-items:center;border:0;background:transparent;padding:0}
+.cbox .box{width:var(--size-pill);height:var(--size-pill);border:var(--border-2) solid var(--control-border);border-radius:var(--radius-sm);display:grid;place-items:center;background:var(--color-surface);color:transparent}
+.cbox[aria-checked="true"] .box{background:var(--color-brand-primary);border-color:var(--color-brand-primary-dark);color:var(--text-on-fill)}
+.cbox .box .ic{width:var(--size-icon-sm);height:var(--size-icon-sm)}
+.una-ic{width:var(--size-touch);height:var(--size-touch);display:grid;place-items:center;color:var(--color-warning);flex:none}
+.chk-row .btn-sm{flex:none}
+/* R4-06 Finish Shopping confirmation: dialog over the dimmed checklist (sticky note on #20) */
+.behind{display:contents}
+.confirm{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:var(--space-4)}
+.confirm .scrim{position:absolute;inset:0;background:var(--color-ink-1);opacity:.55}
+.confirm .sheet{position:relative;background:var(--color-surface);border-radius:var(--radius-lg);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2);width:min(calc(var(--screen-width) - var(--space-4) * 2),100%)}
+.confirm .dlg-msg{padding:var(--space-1) 0 var(--space-2)}
+.confirm .dlg-msg b{color:var(--color-ink-1)}
+
+/* ===================== rev 5 (28 Nov 2026) ===================== */
+/* F5-8 Compact toast: hugs its text, centred just above the action bar; Undo button when available */
+#app .toast{inset-inline:auto;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - var(--space-4) * 2);
+  min-height:0;padding:var(--space-2) var(--space-3);bottom:calc(100% + var(--space-2));border-radius:var(--radius-lg);line-height:var(--line-height-tight)}
+#app .dock.dlg .toast{bottom:calc(100% + var(--space-2))}
+#app .toast.has-act{pointer-events:auto;padding-inline-end:var(--space-1)}
+.toast-act{min-height:var(--size-touch);margin-block:calc(var(--space-2) * -1);padding:0 var(--space-3);border:0;background:transparent;color:var(--text-on-fill) !important;
+  font:inherit;font-weight:var(--font-weight-bold);text-decoration:underline;text-underline-offset:var(--border-2);cursor:pointer;flex:none}
+.toast-act:focus-visible{outline:var(--focus-width) solid var(--text-on-fill);outline-offset:calc(var(--focus-width) * -1)}
+/* F5-3 Unread activity badge on the Activity tab + "New" tag on unread entries */
+.tab{position:relative}
+.tab-badge{position:absolute;top:var(--space-2);inset-inline-start:calc(50% + var(--space-1));min-width:var(--size-icon);height:var(--size-icon);padding:0 var(--space-1);
+  border-radius:var(--radius-sm);background:var(--color-error);color:var(--text-on-fill);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);
+  display:grid;place-items:center;line-height:1;border:var(--border-2) solid var(--color-surface)}
+.new-tag{align-self:flex-start;font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);color:var(--color-brand-primary-dark);background:var(--color-brand-tint);
+  border:var(--border-1) solid var(--color-brand-primary);border-radius:var(--radius-lg);padding:0 var(--space-2);line-height:var(--line-height-body)}
+.card.col.unread{border-inline-start:var(--border-4) solid var(--color-brand-primary)}
+/* F5-4 Editable quantity (decimals) inside the stepper's value field */
+.qty-input{text-align:center;font-weight:var(--font-weight-semibold)}
+.field-hint{margin:0;font-size:var(--font-size-md);color:var(--color-ink-2)}
+/* F5-6 Near-duplicate list inside the warning dialog */
+.sim-list{margin:0;padding-inline-start:var(--space-5);display:flex;flex-direction:column;gap:var(--space-1)}
+.sim-list li{color:var(--color-ink-1)}
+
+/* ================= FACILITATOR CHROME (outside the app; review tokens only) ================= */
+html,body{margin:0;background:var(--rv-panel);font-family:var(--font-family)}
+.host{display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px 0 32px}
+.facil{width:min(var(--screen-width),100%);background:var(--rv-panel-2);border:1px dashed var(--rv-dash);border-radius:4px;padding:12px 14px;
+  font-size:13px;line-height:1.4;color:var(--rv-ink)}
+.facil h2{font-size:13px;margin:0 0 4px;text-transform:uppercase;letter-spacing:.05em}
+.facil p{margin:4px 0}
+.facil button{font:inherit;font-size:13px;min-height:44px;padding:0 14px;border:2px solid var(--rv-ink);background:var(--rv-page);color:var(--rv-ink);border-radius:4px;cursor:pointer}
+.facil button:focus-visible{outline:3px solid var(--rv-ink);outline-offset:2px}
+.facil .facil-msg{font-weight:700;min-height:1.4em}
+@media (max-width:420px){.host{padding:0 0 24px;gap:12px}}
+
+/* rev 3 — NATIVE MOBILE PRESENTATION
+   On phones (portrait up to 600 px, or a touch screen in landscape) the 376 px device frame,
+   grey surround and facilitator panel disappear: the app fills the screen edge to edge,
+   respects the notch / home-indicator safe areas, and pull-to-refresh is disabled so a
+   test session can't be wiped by accident. Desktop keeps the framed presentation. */
+@media (max-width:600px), (pointer:coarse) and (max-height:500px){
+  html,body{background:var(--color-bg);overscroll-behavior-y:none}
+  .host{display:block;padding:0}
+  .scr{width:100%;border:0;border-radius:0;min-height:100vh;min-height:100dvh}
+  .dock{border-radius:0;background:var(--color-surface)}
+  .tab:first-child,.tab:last-child{border-radius:0}
+  .scr-body{padding-top:calc(var(--space-4) + env(safe-area-inset-top));
+    padding-inline:calc(var(--space-4) + env(safe-area-inset-left)) calc(var(--space-4) + env(safe-area-inset-right))}
+  .actbar{padding-inline:calc(var(--space-4) + env(safe-area-inset-left)) calc(var(--space-4) + env(safe-area-inset-right))}
+  .tabbar{padding-bottom:env(safe-area-inset-bottom);padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+  .scr[role="dialog"] .scr-body{padding-bottom:calc(var(--space-4) + env(safe-area-inset-bottom))}
+  .scr button,.scr .tab{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .facil{display:none}
+  body.show-facil .facil{display:block;margin:0 auto;border-radius:0}
+}
+
+/* =====================================================================
+   rev 6 (28 Nov 2026) — C8 text-scaling fixes (B6). Tokens only; nothing changes at normal text size.
+   Pattern used throughout: items share a row while their content fits and wrap to the next line
+   when it doesn't (flex-wrap + min-width:min-content), instead of fixed columns that overflow.
+   ===================================================================== */
+/* A6-02 Header: the "Using as" name moves under the title instead of breaking one letter per line */
+.hdr-row{flex-wrap:wrap}
+.line{flex-wrap:wrap}
+.lbl.strong,.menu .lbl{white-space:normal}
+/* A6-03 Filter chips: four equal chips in a row at normal size; wrap to two (or one) per row as the text grows.
+   The wrap point is set in em, so it moves with each chip's own text size. */
+.chips{display:flex;flex-wrap:wrap}
+.chips .chip{flex:1 1 4.5em;min-width:0;overflow-wrap:anywhere}
+/* A6-04 Tab bar: icon and label stack inside a tab; tabs wrap to a second row when the labels grow */
+.tabbar{display:flex;flex-wrap:wrap}
+.tab{flex:1 1 5em;min-width:0;flex-wrap:wrap;text-align:center;overflow-wrap:anywhere}
+.tab-badge{height:auto;min-height:var(--size-icon);min-width:max(var(--size-icon),1.67em)}
+/* A6-17 Unread badge sits on the bell icon's corner, so it can't cover the "Activity" label when text grows */
+.tab-ic{position:relative;display:inline-grid;place-items:center;flex:none}
+.tab-ic .tab-badge{top:calc(var(--space-2) * -1 - var(--border-2));inset-inline-start:calc(100% - var(--space-2))}
+.tab-ic .tab-badge.badge-start{inset-inline-start:auto;inset-inline-end:calc(100% - var(--space-2))}   /* large text: badge on the bell's other side, away from the label (set by fitDock) */
+/* A6-18 Large-text layout switch: fitDock() adds .big-text to the app when body text is more than 1.2 × its normal size.
+   Used only where a two-column grid can't reflow on its own. */
+.big-text .card-h{display:flex;flex-wrap:wrap;gap:var(--space-1) var(--space-3)}
+.big-text .card-h > .line{flex:1 1 100%}
+.big-text .card-h > .btn{order:9;margin-top:var(--space-2)}
+.member-row{flex-wrap:wrap}
+.title,.feat-t,.empty-msg{hyphens:auto}
+/* A6-05 Button rows (action zone, dialogs): two equal buttons while they fit, stacked when they don't */
+.btn-row{display:flex;flex-wrap:wrap}
+.btn-row > *{flex:1 1 9em;min-width:0}
+.btn{overflow-wrap:anywhere}
+/* A6-14 A word longer than the whole screen (only at the very largest iOS sizes) breaks at the edge instead of running off */
+.title,.h2,.feat-t,.empty-msg{overflow-wrap:anywhere}
+/* A6-15 When the bottom zone would cover more than 40 % of the screen (largest text sizes), it scrolls with the page
+   instead of staying pinned; the toast then floats at the bottom of the screen. Set by fitDock() in the script. */
+.dock.dock-static{position:relative}
+#app .dock.dock-static .toast{position:fixed;bottom:var(--space-4)}
+/* A6-06 Card metadata: brand · Origin country flows and wraps like a sentence. Also fixes a normal-size defect:
+   a long brand ran underneath the Edit / Delete and Found It buttons. */
+.line.meta .mrow{display:block;font-size:var(--font-size-md)}
+.line.meta .grp{display:inline;white-space:normal}
+.line.meta .mrow .sep{margin-inline:var(--space-1)}
+.line.meta .grp > .lbl{margin-inline-end:var(--space-1)}
+.line.meta > .grp{display:flex;flex-wrap:wrap;column-gap:var(--space-1)}
+.line.meta > .grp > .lbl{margin-inline-end:0}
+/* A6-16 Item cards (main list, Shopping Mode): when the text grows, the item text keeps the card's full width and
+   the action buttons move to their own line, instead of squeezing the text into a narrow column under them */
+.card-i,.chk-row{flex-wrap:wrap}
+.card-i .stack,.chk-row .stack{flex:1 1 8em}
+.card-i .ico-acts,.chk-row > .btn-sm,.chk-row > .icon-btn{margin-inline-start:auto}
+/* A6-07 Session banner: the time moves to its own line when needed */
+.banner-top{flex-wrap:wrap}
+.banner .since{white-space:normal}
+/* A6-08 Finish Shopping dialog: never wider than the screen; scrolls when taller than the screen */
+.confirm{align-items:flex-start;overflow-y:auto}
+.confirm .sheet{min-width:0;max-width:100%;margin-block:auto}
+/* A6-09 Label + control rows (Add / Edit Item, Family): side by side while they fit, label above the control when they don't */
+.frow,.frow.wide{display:flex;flex-wrap:wrap;column-gap:var(--space-2);row-gap:var(--space-2)}
+.frow > :first-child{flex:0 0 var(--layout-frow-label);min-width:min-content}
+.frow > :last-child{flex:1 1 0;min-width:min(100%,10em)}
+.frow.wide > :first-child{flex:1 1 0}
+.frow.wide > :last-child{flex:0 0 var(--layout-frow-wide);min-width:min-content}
+.sv-text{min-width:auto}
+/* A6-10 Number circles grow with their text */
+.avatar,.feat-n{width:max(var(--size-pill),2.15em);height:max(var(--size-pill),2.15em)}
+/* A6-11 iOS: follow the Dynamic Type text size (Settings > Accessibility > Display & Text Size).
+   iOS body text is 17 px at the default setting, so sizes are scaled by 16/17 to look the same as before. */
+@supports (font:-apple-system-body) and (-webkit-touch-callout:none){
+  html{font:-apple-system-body}
+  :root{--font-size-xs:calc(0.75rem * 16 / 17);--font-size-sm:calc(0.8125rem * 16 / 17);--font-size-md:calc(0.875rem * 16 / 17);
+    --font-size-lg:calc(1rem * 16 / 17);--font-size-xl:calc(1.125rem * 16 / 17);--font-size-2xl:calc(1.375rem * 16 / 17)}
+}
+
+
+</style>
+</head>
+<body>
+<svg aria-hidden="true" focusable="false" height="0" style="position:absolute" width="0">
+<svg aria-hidden="true" focusable="false" height="0" style="position:absolute" width="0">
+<symbol fill="none" id="i-bell" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"></path><path d="M10 20.5a2 2 0 0 0 4 0"></path></symbol>
+<symbol fill="none" id="i-list" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"></path><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"></path></symbol>
+<symbol fill="none" id="i-clock" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></symbol>
+<symbol fill="none" id="i-person" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 19.5a6 6 0 0 1 12 0"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16 14a4.6 4.6 0 0 1 5 4.5"></path></symbol>
+<symbol fill="none" id="i-user" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="10" r="3"></circle><path d="M6.6 18.4a6.5 6.5 0 0 1 10.8 0"></path></symbol>
+<symbol fill="none" id="i-cart" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><path d="M2.5 4h2.6l2.3 10.3a1 1 0 0 0 1 .7h9a1 1 0 0 0 1-.7L20.5 8H6"></path><circle cx="9.5" cy="19.2" r="1.3"></circle><circle cx="17" cy="19.2" r="1.3"></circle></symbol>
+<symbol fill="none" id="i-plus" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" viewbox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></symbol>
+<symbol fill="none" id="i-minus" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" viewbox="0 0 24 24"><path d="M5 12h14"></path></symbol>
+<symbol fill="none" id="i-caret" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><path d="M6 9.5l6 6 6-6"></path></symbol>
+<symbol fill="none" id="i-check" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" viewbox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"></path></symbol>
+<symbol fill="none" id="i-bag" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" viewbox="0 0 24 24"><path d="M5.5 8.5h13l-1 11.5h-11z"></path><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"></path></symbol>
+<symbol fill="none" id="i-pause" stroke="currentColor" stroke-linecap="round" stroke-width="2.4" viewbox="0 0 24 24"><path d="M9 6v12M15 6v12"></path></symbol>
+<symbol fill="none" id="i-flag" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><path d="M5.5 21V4"></path><path d="M5.5 4.5h12l-2.5 4 2.5 4h-12"></path></symbol>
+<symbol fill="none" id="i-slash" stroke="currentColor" stroke-linecap="round" stroke-width="2.4" viewbox="0 0 24 24"><circle cx="12" cy="12" r="7.5"></circle><path d="M6.8 17.2L17.2 6.8"></path></symbol>
+<symbol fill="none" id="i-edit" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><path d="M15.5 5.5l3 3L9 18l-4 1 1-4z"></path><path d="M13.5 7.5l3 3"></path></symbol>
+<symbol fill="none" id="i-trash" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24"><path d="M4.5 7h15"></path><path d="M9.5 7V4.5h5V7"></path><path d="M6.5 7l1 13h9l1-13"></path><path d="M10.5 11v5.5M13.5 11v5.5"></path></symbol>
+<symbol id="i-dot" viewbox="0 0 24 24"><circle cx="12" cy="12" fill="currentColor" r="5"></circle></symbol>
+<symbol fill="none" id="i-alert" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.5h.01"></path></symbol>
+</svg>
+
+</svg>
+<div class="host">
+<div class="scr" id="app" dir="ltr">
+<div class="view" id="view"></div>
+<div class="toast" id="toast" aria-hidden="true"><svg aria-hidden="true" class="ic ic-s" focusable="false"><use href="#i-check"></use></svg><span class="toast-msg"></span><button type="button" class="toast-act" hidden>Undo</button></div>
+<div class="sr-only" id="live" role="status" aria-live="polite"></div>
+</div>
+<section class="facil" aria-labelledby="facil-h">
+<h2 id="facil-h">Facilitator controls · not part of the app</h2>
+<p>Restores the onboarding state: empty list, no history, no activity, no shopping session, Mohammed as current member. Use between participants.</p>
+<p><button type="button" id="facil-reset">Reset test data</button></p>
+<p>On a phone this panel is hidden so the app looks native: reload the page to reset (nothing is stored), or open the file with <code>?facilitator</code> at the end of the address to show this panel.</p>
+<p class="facil-msg" id="facil-msg" aria-live="polite"></p>
+</section>
+</div>
+<script>
+/* =====================================================================
+   1. APPLICATION DATA — edit here.
+   Everything the screens show is derived from `state`. Nothing on screen
+   is hard-coded: counts, progress, shopper name and actions all come from it.
+   ===================================================================== */
+const ITEM_STATES = Object.freeze({ TO_BUY: 'tobuy', PURCHASED: 'purchased', UNAVAILABLE: 'unavail' });
+const ITEM_STATE_LABELS = Object.freeze({ tobuy: 'To Buy', purchased: 'Purchased', unavail: 'Unavailable' });
+/* Allowed state transitions in Shopping Mode (transcript #20, elements 8, 11 and 14) */
+const ITEM_TRANSITIONS = Object.freeze({
+  purchase:   { from: 'tobuy',     to: 'purchased' },  // Mark as Purchased
+  unpurchase: { from: 'purchased', to: 'tobuy' },      // Mark as Not Purchased
+  report:     { from: 'tobuy',     to: 'unavail' },    // Report Unavailable
+  available:  { from: 'unavail',   to: 'tobuy' }       // Mark as Available
+});
+/* F5-1 (rev 5): common grocery units (was Kg, Pc, Pack, Ltr) */
+const UNITS = ['Pc', 'Kg', 'g', 'Ltr', 'ml', 'Pack', 'Box', 'Bottle', 'Can', 'Jar', 'Bag', 'Carton', 'Tray', 'Dozen', 'Bunch', 'Roll'];
+const DEFAULT_UNIT = 'Pc';                           // rung-2 #2 default
+const QTY_STEP = 0.5;               // F5-4 (rev 5): − / + move in halves; any amount > 0 with up to 2 decimals can be typed
+const MAX_QUANTITY = 1000;          // ASSUMPTION B-06 (rev 5.1): raised from 99 so amounts in g / ml fit (e.g. 500 g); flagged for team approval
+const MAX_TEXT_LENGTH = 40;         // ASSUMPTION B-07: product and brand length limit
+const TOAST_MS = { success: 3000, error: 6000, undo: 8000 };   // F5-8 (rev 5): errors and Undo stay longer; hover / focus pauses the timer
+
+/* Country of origin (team feedback rev 2: all countries). 193 UN member states,
+   the 2 UN observer states and Taiwan, English short names, alphabetical. */
+const COUNTRIES = ['Afghanistan', 'Albania', 'Algeria', 'Andorra', 'Angola', 'Antigua and Barbuda', 'Argentina', 'Armenia', 'Australia', 'Austria',
+  'Azerbaijan', 'Bahamas', 'Bahrain', 'Bangladesh', 'Barbados', 'Belarus', 'Belgium', 'Belize', 'Benin', 'Bhutan', 'Bolivia', 'Bosnia and Herzegovina',
+  'Botswana', 'Brazil', 'Brunei', 'Bulgaria', 'Burkina Faso', 'Burundi', 'Cabo Verde', 'Cambodia', 'Cameroon', 'Canada', 'Central African Republic',
+  'Chad', 'Chile', 'China', 'Colombia', 'Comoros', 'Congo', 'Costa Rica', 'Côte d’Ivoire', 'Croatia', 'Cuba', 'Cyprus', 'Czechia',
+  'Democratic Republic of the Congo', 'Denmark', 'Djibouti', 'Dominica', 'Dominican Republic', 'Ecuador', 'Egypt', 'El Salvador', 'Equatorial Guinea',
+  'Eritrea', 'Estonia', 'Eswatini', 'Ethiopia', 'Fiji', 'Finland', 'France', 'Gabon', 'Gambia', 'Georgia', 'Germany', 'Ghana', 'Greece', 'Grenada',
+  'Guatemala', 'Guinea', 'Guinea-Bissau', 'Guyana', 'Haiti', 'Honduras', 'Hungary', 'Iceland', 'India', 'Indonesia', 'Iran', 'Iraq', 'Ireland', 'Israel',
+  'Italy', 'Jamaica', 'Japan', 'Jordan', 'Kazakhstan', 'Kenya', 'Kiribati', 'Kuwait', 'Kyrgyzstan', 'Laos', 'Latvia', 'Lebanon', 'Lesotho', 'Liberia',
+  'Libya', 'Liechtenstein', 'Lithuania', 'Luxembourg', 'Madagascar', 'Malawi', 'Malaysia', 'Maldives', 'Mali', 'Malta', 'Marshall Islands',
+  'Mauritania', 'Mauritius', 'Mexico', 'Micronesia', 'Moldova', 'Monaco', 'Mongolia', 'Montenegro', 'Morocco', 'Mozambique', 'Myanmar', 'Namibia',
+  'Nauru', 'Nepal', 'Netherlands', 'New Zealand', 'Nicaragua', 'Niger', 'Nigeria', 'North Korea', 'North Macedonia', 'Norway', 'Oman', 'Pakistan',
+  'Palau', 'Palestine', 'Panama', 'Papua New Guinea', 'Paraguay', 'Peru', 'Philippines', 'Poland', 'Portugal', 'Qatar', 'Romania', 'Russia', 'Rwanda',
+  'Saint Kitts and Nevis', 'Saint Lucia', 'Saint Vincent and the Grenadines', 'Samoa', 'San Marino', 'São Tomé and Príncipe', 'Saudi Arabia',
+  'Senegal', 'Serbia', 'Seychelles', 'Sierra Leone', 'Singapore', 'Slovakia', 'Slovenia', 'Solomon Islands', 'Somalia', 'South Africa',
+  'South Korea', 'South Sudan', 'Spain', 'Sri Lanka', 'Sudan', 'Suriname', 'Sweden', 'Switzerland', 'Syria', 'Taiwan', 'Tajikistan', 'Tanzania',
+  'Thailand', 'Timor-Leste', 'Togo', 'Tonga', 'Trinidad and Tobago', 'Tunisia', 'Türkiye', 'Turkmenistan', 'Tuvalu', 'Uganda', 'Ukraine',
+  'United Arab Emirates', 'United Kingdom', 'United States', 'Uruguay', 'Uzbekistan', 'Vanuatu', 'Vatican City', 'Venezuela', 'Vietnam', 'Yemen',
+  'Zambia', 'Zimbabwe'];
+/* Common alternative names accepted when searching or typing a country */
+const COUNTRY_ALIASES = { 'uae': 'United Arab Emirates', 'emirates': 'United Arab Emirates', 'ksa': 'Saudi Arabia', 'usa': 'United States',
+  'us': 'United States', 'america': 'United States', 'uk': 'United Kingdom', 'britain': 'United Kingdom', 'england': 'United Kingdom',
+  'turkey': 'Türkiye', 'ivory coast': 'Côte d’Ivoire', 'czech republic': 'Czechia', 'holland': 'Netherlands', 'korea': 'South Korea',
+  'burma': 'Myanmar', 'swaziland': 'Eswatini', 'cape verde': 'Cabo Verde', 'east timor': 'Timor-Leste', 'drc': 'Democratic Republic of the Congo' };
+
+const PREDEFINED_PRODUCTS = [
+  'Rice', 'Eggs', 'Milk', 'Bread', 'Laban', 'Yogurt', 'Labneh', 'Cheese', 'Chicken', 'Lamb',
+  'Tomatoes', 'Cucumbers', 'Onions', 'Potatoes', 'Apples', 'Bananas', 'Dates', 'Olive Oil',
+  'Sugar', 'Tea', 'Coffee', 'Water', 'Flour', 'Lentils'
+];
+
+/* Onboarding state (team feedback rev 2): a new household starts with an empty
+   list, no history and no activity; members add items themselves. */
+function createInitialData() {
+  return {
+    members: [
+      { id: 'm-mohammed', name: 'Mohammed' },
+      { id: 'm-heba',     name: 'Heba' },
+      { id: 'm-youssof',  name: 'Youssof' }      // spelling per hi-fi brief (rung-2 Δ G-16, still open)
+    ],
+    currentMemberId: 'm-mohammed',
+    previouslyUsedProducts: [],   // grows as the household adds products
+    items: [],                    // { id, product, brand, country, quantity, unit, addedBy, status, createdAt, purchasedBy, purchasedAt, reportedBy }
+    session: { status: 'none', shopperId: null, startedAt: null, pausedBy: null, pausedAt: null }, // status: none | active | paused
+    history: [],                  // newest first: { id, sourceItemId, product, brand, country, quantity, unit, purchasedBy, purchasedAt }
+    activity: [],                 // newest first: { id, memberId, text, at }
+    seq: { item: 0, history: 0, activity: 0 },
+    readUpTo: {}                  // F5-3 (rev 5): per member, the last activity number they have seen
+  };
+}
+
+let state = createInitialData();   // single shared source of truth
+
+/* =====================================================================
+   2. BUSINESS RULES — every handler validates here, not only in the UI.
+   Each returns { ok: true, ... } or { ok: false, code, message }.
+   ===================================================================== */
+const clean = s => String(s == null ? '' : s).trim().replace(/\s+/g, ' ');
+const norm = s => clean(s).toLocaleLowerCase('en');
+const fold = s => norm(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, '');   // search: ignore accents
+const fail = (code, message, extra) => Object.assign({ ok: false, code, message }, extra || {});
+
+function nextId(kind, prefix) { state.seq[kind] += 1; return prefix + String(state.seq[kind]).padStart(3, '0'); }
+function memberById(id) { return state.members.find(m => m.id === id) || null; }
+function memberName(id) { const m = memberById(id); return m ? m.name : 'Unknown member'; }
+function currentMember() { return memberById(state.currentMemberId); }
+function unreadActivity(memberId) { const seen = state.readUpTo[memberId] || 0; return state.activity.filter(a => a.memberId !== memberId && a.n > seen); }
+function itemById(id) { return state.items.find(i => i.id === id) || null; }
+function productLabel(x) { return [clean(x.product), clean(x.brand), clean(x.country)].filter(Boolean).join(' — '); }
+const fmtQty = n => String(Math.round(n * 100) / 100);
+function parseQty(text) { const t = clean(text).replace(',', '.'); return /^\d*\.?\d+$/.test(t) ? parseFloat(t) : NaN; }
+function quantityLabel(x) { return fmtQty(x.quantity) + ' ' + x.unit; }
+
+function logActivity(memberId, text) {
+  const id = nextId('activity', 'a-');
+  state.activity.unshift({ id, n: state.seq.activity, memberId, text, at: Date.now() });
+  return id;
+}
+
+/* Turn what was typed into a known product / country name where one matches */
+function canonicalProduct(text) {
+  const t = norm(text); if (!t) return '';
+  return state.previouslyUsedProducts.concat(PREDEFINED_PRODUCTS).find(p => norm(p) === t) || clean(text);
+}
+function resolveCountry(text) {
+  const t = fold(text); if (!t) return '';
+  return COUNTRIES.find(c => fold(c) === t) || COUNTRY_ALIASES[t] || clean(text);   // unknown text stays and fails validation
+}
+
+/* Duplicate rule (transcript #2 constraints): product, brand and country must all match;
+   an unspecified attribute matches only another unspecified one; quantity and unit ignored.
+   Comparison ignores letter case and extra spaces (ASSUMPTION B-01). */
+function identityKey(x) { return [x.product, x.brand, x.country].map(norm).join('␟'); }
+function findDuplicate(input, excludeId) {
+  const key = identityKey(input);
+  return state.items.find(i => i.id !== excludeId && identityKey(i) === key) || null;
+}
+
+/* F5-6 (rev 5): same product name, different brand or country = near duplicate → soft warning */
+function findSimilar(input, excludeId) {
+  const key = identityKey(input), p = norm(input.product);
+  return state.items.filter(i => i.id !== excludeId && norm(i.product) === p && identityKey(i) !== key);
+}
+
+function validateItemInput(form) {
+  const errors = {};
+  const product = clean(form.product);
+  if (!product) errors.product = 'Enter a product name or choose one from the list.';
+  else if (product.length > MAX_TEXT_LENGTH) errors.product = 'Product name can be at most ' + MAX_TEXT_LENGTH + ' characters.';
+  if (clean(form.brand).length > MAX_TEXT_LENGTH) errors.brand = 'Brand can be at most ' + MAX_TEXT_LENGTH + ' characters.';
+  const q = form.quantity;
+  if (!Number.isFinite(q) || q <= 0) errors.quantity = 'Enter an amount greater than 0, for example 1 or 1.5.';
+  else if (Math.abs(q * 100 - Math.round(q * 100)) > 1e-9) errors.quantity = 'Use up to 2 decimal places.';
+  else if (q > MAX_QUANTITY) errors.quantity = 'Quantity can be at most ' + MAX_QUANTITY + '.';
+  if (!UNITS.includes(form.unit)) errors.unit = 'Choose a unit.';
+  if (form.country && !COUNTRIES.includes(form.country)) errors.country = 'Choose a country from the list, or leave Country empty.';
+  return errors;
+}
+
+function canEditItem(item) { return !!item && item.status !== ITEM_STATES.PURCHASED; }             // rev 4 (#18 el. 13): To Buy and Unavailable
+function canDeleteItem(item) { return !!item && item.status !== ITEM_STATES.PURCHASED; }            // #18 el. 14
+
+function addItem(form, opts) {
+  const errors = validateItemInput(form);
+  if (Object.keys(errors).length) return fail('invalid', 'Check the highlighted fields.', { errors });
+  const input = { product: clean(form.product), brand: clean(form.brand), country: form.country || '' };
+  const match = findDuplicate(input, null);
+  if (match) return fail('duplicate', 'This item is already on the shopping list.', { match });
+  if (!(opts && opts.allowSimilar)) { const similar = findSimilar(input, null); if (similar.length) return fail('similar', 'A similar item is already on the list.', { matches: similar }); }
+  const item = Object.assign({ id: nextId('item', 'i-'), quantity: form.quantity, unit: form.unit, addedBy: state.currentMemberId,
+    status: ITEM_STATES.TO_BUY, createdAt: Date.now(), purchasedBy: null, purchasedAt: null, reportedBy: null }, input);
+  state.items.push(item);
+  if (!state.previouslyUsedProducts.some(p => norm(p) === norm(item.product))) state.previouslyUsedProducts.unshift(item.product);
+  item.logId = logActivity(state.currentMemberId, 'added ' + productLabel(item) + ' (' + quantityLabel(item) + ')');
+  return { ok: true, item };
+}
+
+/* opts.reactivate: team rule rev 2 — a Purchased item found as a duplicate may be edited after the user
+   confirms it moves back to To Buy (rev 4: Unavailable items are editable directly and keep their status). */
+function updateItem(id, form, opts) {
+  const item = itemById(id);
+  const reactivate = !!(opts && opts.reactivate);
+  if (!item) return fail('missing', 'This item is no longer on the shopping list.');
+  if (!canEditItem(item) && !reactivate) return fail('state', 'Purchased items can’t be edited. This item is ' + ITEM_STATE_LABELS[item.status] + '.');
+  const errors = validateItemInput(Object.assign({}, form, { product: item.product }));
+  if (Object.keys(errors).length) return fail('invalid', Object.values(errors)[0], { errors });
+  const next = { product: item.product, brand: clean(form.brand), country: form.country || '', quantity: form.quantity, unit: form.unit };
+  const match = findDuplicate(next, item.id);
+  if (match) return fail('duplicate', 'An identical item already exists in the shopping list.', { match });
+  const previousStatus = item.status;
+  const moving = reactivate && previousStatus !== ITEM_STATES.TO_BUY;
+  const changed = moving || ['brand', 'country', 'quantity', 'unit'].some(k => item[k] !== next[k]);
+  if (!changed) return { ok: true, item, changed: false };
+  Object.assign(item, next);
+  if (moving) { item.status = ITEM_STATES.TO_BUY; item.purchasedBy = null; item.purchasedAt = null; item.reportedBy = null; }
+  logActivity(state.currentMemberId, (moving ? 'moved ' + productLabel(item) + ' from ' + ITEM_STATE_LABELS[previousStatus] + ' back to To Buy and edited it' : 'edited ' + productLabel(item)) + ' (' + quantityLabel(item) + ')');
+  return { ok: true, item, changed: true, movedFrom: moving ? previousStatus : null };
+}
+
+function removeItem(id, confirmed) {
+  if (confirmed !== true) return fail('unconfirmed', 'Removal needs confirmation.');
+  const item = itemById(id);
+  if (!item) return fail('missing', 'This item is no longer on the shopping list.');
+  if (!canDeleteItem(item)) return fail('state', 'Purchased items can’t be deleted.');
+  const index = state.items.indexOf(item);
+  state.items = state.items.filter(i => i.id !== id);
+  const logId = logActivity(state.currentMemberId, 'deleted ' + productLabel(item) + ' from the list');
+  return { ok: true, item, index, logId };
+}
+
+function getProgress() {   // ASSUMPTION B-03 (accepted rev 2): total = every item on the list, incl. Unavailable
+  const c = s => state.items.filter(i => i.status === s).length;
+  return { purchased: c(ITEM_STATES.PURCHASED), unavail: c(ITEM_STATES.UNAVAILABLE), tobuy: c(ITEM_STATES.TO_BUY), total: state.items.length };
+}
+function pausedByOtherId() { const s = state.session; return s.status === 'paused' && s.pausedBy && s.pausedBy !== state.currentMemberId ? s.pausedBy : null; }   // rev 4 (#21)
+function activeShopperId() { return state.session.status === 'active' ? state.session.shopperId : null; }
+function isCurrentShopper() { return activeShopperId() === state.currentMemberId; }
+function otherShopperId() { const s = activeShopperId(); return s && s !== state.currentMemberId ? s : null; }
+
+function startShopping() {
+  const me = state.currentMemberId;
+  if (state.session.status === 'active') {
+    if (state.session.shopperId === me) return { ok: true, already: true };
+    return fail('busy', memberName(state.session.shopperId) + ' is shopping. One shopper at a time.');
+  }
+  if (state.items.length === 0) return fail('empty', 'Add items first.');
+  const resumed = state.session.status === 'paused';
+  const takeOverFrom = resumed && state.session.pausedBy && state.session.pausedBy !== me ? state.session.pausedBy : null;   // rev 4 (#21 Continue)
+  state.session = { status: 'active', shopperId: me, startedAt: Date.now(), pausedBy: null, pausedAt: null };
+  const p = getProgress();
+  logActivity(me, takeOverFrom ? 'continued ' + memberName(takeOverFrom) + '’s shopping (' + p.purchased + ' of ' + p.total + ' items purchased)'
+    : resumed ? 'resumed shopping (' + p.purchased + ' of ' + p.total + ' items purchased)' : 'started shopping');
+  return { ok: true, resumed, takeOverFrom };
+}
+
+function requireShopper() {
+  if (state.session.status !== 'active') return fail('no-session', 'Start shopping first.');
+  if (state.session.shopperId !== state.currentMemberId)
+    return fail('not-shopper', memberName(state.session.shopperId) + ' is shopping. Only the shopper can do this.');
+  return { ok: true };
+}
+
+function changeItemStatus(id, op) {
+  const guard = requireShopper(); if (!guard.ok) return guard;
+  const t = ITEM_TRANSITIONS[op]; if (!t) return fail('op', 'Unknown action.');
+  const item = itemById(id); if (!item) return fail('missing', 'This item is no longer on the shopping list.');
+  if (item.status !== t.from) return fail('state', 'This action isn’t available for ' + ITEM_STATE_LABELS[item.status] + ' items.');
+  item.status = t.to;
+  if (op === 'purchase') { item.purchasedBy = state.currentMemberId; item.purchasedAt = Date.now(); }
+  if (op === 'unpurchase') { item.purchasedBy = null; item.purchasedAt = null; }
+  if (op === 'report') item.reportedBy = state.currentMemberId;   // rev 4: badge "reported by" (#18)
+  if (op === 'available') item.reportedBy = null;
+  const label = productLabel(item);
+  logActivity(state.currentMemberId, {
+    purchase: 'marked ' + label + ' as purchased', unpurchase: 'returned ' + label + ' to the To Buy list',
+    report: 'reported ' + label + ' as unavailable', available: 'marked ' + label + ' as available' }[op]);
+  return { ok: true, item };
+}
+
+function pauseShopping() {
+  const guard = requireShopper(); if (!guard.ok) return guard;
+  const p = getProgress();
+  state.session = { status: 'paused', shopperId: null, startedAt: null, pausedBy: state.currentMemberId, pausedAt: Date.now() };
+  logActivity(state.currentMemberId, 'paused shopping (' + p.purchased + ' of ' + p.total + ' items purchased)');
+  return { ok: true, progress: p };
+}
+
+function finishShopping() {
+  const guard = requireShopper(); if (!guard.ok) return guard;   // second trigger fails here: session already released
+  const bought = state.items.filter(i => i.status === ITEM_STATES.PURCHASED);
+  let archived = 0;
+  bought.forEach(i => {
+    const exists = state.history.some(h => h.sourceItemId === i.id && h.purchasedAt === i.purchasedAt);
+    if (!exists) {
+      state.history.unshift({ id: nextId('history', 'h-'), sourceItemId: i.id, product: i.product, brand: i.brand, country: i.country,
+        quantity: i.quantity, unit: i.unit, purchasedBy: i.purchasedBy, purchasedAt: i.purchasedAt });
+      archived += 1;
+    }
+  });
+  const ids = new Set(bought.map(i => i.id));
+  state.items = state.items.filter(i => !ids.has(i.id));        // only Purchased items leave the list
+  let returned = 0;                                             // rev 4 (#20 sticky note): Unavailable items return to To Buy
+  state.items.forEach(i => { if (i.status === ITEM_STATES.UNAVAILABLE) { i.status = ITEM_STATES.TO_BUY; i.reportedBy = null; returned += 1; } });
+  state.session = { status: 'none', shopperId: null, startedAt: null, pausedBy: null, pausedAt: null };
+  logActivity(state.currentMemberId, 'finished shopping (' + archived + (archived === 1 ? ' item' : ' items') + ' moved to Purchase History' +
+    (returned ? ', ' + returned + ' unavailable returned to To Buy' : '') + ')');
+  return { ok: true, archived, returned, remaining: state.items.length };
+}
+
+function clearHistory(confirmed) {
+  if (confirmed !== true) return fail('unconfirmed', 'Clearing needs confirmation.');
+  if (!state.history.length) return fail('empty', 'Purchase history is already empty.');
+  const removed = state.history; state.history = [];
+  const logId = logActivity(state.currentMemberId, 'cleared the purchase history');
+  return { ok: true, removed, logId };
+}
+function clearActivity(confirmed) {
+  if (confirmed !== true) return fail('unconfirmed', 'Clearing needs confirmation.');
+  if (!state.activity.length) return fail('empty', 'Activity is already empty.');
+  const removed = state.activity; state.activity = [];   // ASSUMPTION B-10: the clear itself is not logged, so #8 can appear
+  return { ok: true, removed };
+}
+function switchMember(id) {
+  if (!memberById(id)) return fail('missing', 'Unknown family member.');
+  state.currentMemberId = id;
+  return { ok: true };
+}
+
+/* =====================================================================
+   3. UI STATE (navigation, form drafts, open menu) — not shared data
+   ===================================================================== */
+const BASE_SCREENS = ['list', 'shop', 'history', 'family', 'activity'];
+const FILTERS = [
+  { key: 'all', label: 'All Items', short: 'All', t: 9 }, { key: 'tobuy', label: 'To Buy', short: 'To Buy', t: 10 },
+  { key: 'unavail', label: 'Unavailable', short: 'Unavailable', t: 11 }, { key: 'purchased', label: 'Purchased', short: 'Purchased', t: 12 }
+];
+function createInitialUi() { return { screen: 'list', stack: [], filter: 'all', form: null, errors: {}, editId: null, dupId: null, removeId: null, reactivate: false, scroll: {} }; }
+let ui = createInitialUi();
+
+/* =====================================================================
+   4. RENDERING — templates reuse the rung-2 markup and classes
+   ===================================================================== */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icon = (id, cls) => '<svg aria-hidden="true" class="ic' + (cls ? ' ' + cls : '') + '" focusable="false"><use href="#' + id + '"></use></svg>';
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function fmtClock(d) { let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + ap; }
+function fmtAbsolute(ts) { const d = new Date(ts); return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ', ' + fmtClock(d); }
+function fmtRelative(ts) {
+  const d = new Date(ts), t = new Date(); const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(t) - day(d)) / 86400000);
+  if (diff === 0) return 'Today, ' + fmtClock(d);
+  if (diff === 1) return 'Yesterday, ' + fmtClock(d);
+  return fmtAbsolute(ts);
+}
+const isoOf = ts => new Date(ts).toISOString();
+/* Bottom dock: action zone + tab bar stay at the bottom of the screen while the page scrolls (rev 2) */
+const dock = inner => '<div class="dock">' + inner + '</div>';
+
+function pill(status) {
+  const map = { tobuy: ['tobuy', 'i-bag'], purchased: ['purchased', 'i-check'], unavail: ['unavail', 'i-slash'] }[status];
+  return '<span class="pill ' + map[0] + '" data-t="16">' + icon(map[1], 'ic-s') + ITEM_STATE_LABELS[status] + '</span>';
+}
+/* rev 4: selected designs (#19, #20, #7, #18, #21) use a one-row header: title + current member */
+function headerSimple(title) {
+  return '<header class="hdr"><div class="hdr-row"><h1 class="title" id="scr-title" tabindex="-1" data-t="1">' + esc(title) + '</h1>' +
+    '<p class="member line" data-t="2"><span class="lbl">Using as</span><span class="v v-user">' + esc(currentMember().name) + '</span></p></div></header>';
+}
+function header(title) {
+  return '<header class="hdr"><div class="hdr-row"><h1 class="title" id="scr-title" tabindex="-1" data-t="1">' + esc(title) + '</h1>' +
+    '<button type="button" aria-label="Activity" class="icon-btn" data-act="tab" data-tab="activity" data-fk="hdr-activity" data-t="3">' + icon('i-bell') + '</button></div>' +
+    '<div class="hdr-row"><p class="member line" data-t="2"><span class="lbl">Using as</span><span class="v v-user">' + esc(currentMember().name) + '</span></p>' +
+    '<button type="button" class="btn btn-sm" data-act="tab" data-tab="family" data-fk="hdr-family" data-t="4">My Family</button></div></header>';
+}
+/* F5-3 (rev 5): unread activity from other members → red count badge on the Activity tab (and in its accessible name) */
+function tabBadge(tab, active, labelForAria) {
+  const n = tab === 'activity' && active !== 'activity' ? unreadActivity(state.currentMemberId).length : 0;
+  if (!n) return '';
+  if (labelForAria) return ' aria-label="' + labelForAria + ', ' + n + ' unread"';
+  return '<span aria-hidden="true" class="tab-badge">' + (n > 9 ? '9+' : n) + '</span>';
+}
+function tabbar(active) {
+  const tabs = [['list', 'i-list', 'List'], ['history', 'i-clock', 'History'], ['family', 'i-person', 'Family'], ['activity', 'i-bell', 'Activity']];
+  return '<nav aria-label="Main navigation" class="tabbar">' + tabs.map((t, i) =>
+    '<button type="button" class="tab" data-act="tab" data-tab="' + t[0] + '" data-fk="tab:' + t[0] + '" data-t="T' + (i + 1) + '"' +
+    (t[0] === active ? ' aria-current="page"' : '') + tabBadge(t[0], active, t[2]) + '>' + '<span class="tab-ic">' + icon(t[1]) + tabBadge(t[0], active) + '</span>' + '<span>' + t[2] + '</span>' + '</button>'   /* rev 6 (A6-17): badge anchored to the icon */).join('') + '</nav>';
+}
+function emptyBlock(iconId, msg, sub, tall, flip, tImg, tMsg) {
+  const ti = tImg ? ' data-t="' + tImg + '"' : '', tm = tMsg ? ' data-t="' + tMsg + '"' : '';
+  const text = sub ? '<div class="empty-msg"' + tm + '><p>' + esc(msg) + '</p><p class="sub">' + esc(sub) + '</p></div>' : '<p class="empty-msg"' + tm + '>' + esc(msg) + '</p>';
+  return '<div class="empty' + (tall ? ' tall' : '') + '"><div aria-hidden="true" class="ph-img"' + ti + '>' + icon(iconId, flip ? 'flip' : '') + '</div>' + text + '</div>';
+}
+
+/* ---- #19 Main List (selected, rev 4) / #7 empty / #18 another member shopping / #21 paused by another member ---- */
+function badge(i) {   // rev 4: badges name the member when it isn't you (#18)
+  const me = state.currentMemberId;
+  if (i.status === ITEM_STATES.PURCHASED) return '<span class="pill purchased" data-t="16">' + icon('i-check', 'ic-s') + 'Purchased' + (i.purchasedBy && i.purchasedBy !== me ? ' by ' + esc(memberName(i.purchasedBy)) : '') + '</span>';
+  if (i.status === ITEM_STATES.UNAVAILABLE) return '<span class="pill unavail" data-t="15">' + icon('i-slash', 'ic-s') + 'Unavailable' + (i.reportedBy && i.reportedBy !== me ? ' · reported by ' + esc(memberName(i.reportedBy)) : '') + '</span>';
+  return '';
+}
+function metaLine(i, t) {
+  const parts = [];
+  if (clean(i.brand)) parts.push('<span class="v v-meta">' + esc(i.brand) + '</span>');
+  if (clean(i.country)) parts.push('<span class="grp"><span class="lbl">Origin</span><span class="v v-meta">' + esc(i.country) + '</span></span>');
+  return '<p class="line meta" data-t="' + t + '">' + (parts.length ? '<span class="mrow">' + parts.join('<span class="sep">·</span>') + '</span>' : '') +
+    '<span class="grp"><span class="lbl">Added by</span><span class="v v-name">' + esc(memberName(i.addedBy)) + '</span></span></p>';
+}
+function prodLine(i, t) {
+  return '<p class="line" data-t="' + t + '"><span class="v v-prod">' + esc(i.product) + '</span><span class="sep">·</span><span class="v v-qty">' + esc(quantityLabel(i)) + '</span></p>';
+}
+function sessionBanner() {   // #18 (active, another member) / #21 (paused by another member)
+  const other = otherShopperId(), pausedBy = pausedByOtherId(), who = other || pausedBy; if (!who) return '';
+  const p = getProgress(), pct = p.total ? (100 * p.purchased / p.total) : 0, name = memberName(who), paused = !other;
+  const when = paused ? fmtRelative(state.session.pausedAt).replace(', ', ' ') : 'Since ' + fmtClock(new Date(state.session.startedAt));
+  return '<section aria-label="' + (paused ? esc(name) + ' paused shopping' : esc(name) + ' is shopping') + '" class="banner' + (paused ? ' paused' : '') + '">' +
+    '<div class="banner-top"><span aria-hidden="true" class="avatar" data-t="3">' + esc(name.charAt(0).toUpperCase()) + '</span>' +
+    '<span class="who" data-t="3">' + (paused ? icon('i-pause', 'ic-s') : '') + '<span>' + esc(name) + (paused ? ' paused shopping' : ' is shopping now') + '</span></span>' +
+    '<span class="since" data-t="4">' + esc(when) + '</span></div>' +
+    '<p class="sum" data-t="5"><bdi><b>' + p.purchased + ' of ' + p.total + '</b> bought · <b>' + p.unavail + '</b> unavailable · <b>' + p.tobuy + '</b> still to buy</bdi></p>' +
+    '<div aria-label="Items bought by ' + esc(name) + '" aria-valuemax="' + p.total + '" aria-valuemin="0" aria-valuenow="' + p.purchased + '" aria-valuetext="' + p.purchased + ' of ' + p.total + ' items bought" class="progress" data-t="6" role="progressbar">' +
+    '<svg aria-hidden="true" class="flip" preserveAspectRatio="none" viewBox="0 0 100 10"><rect class="pfill" height="10" width="' + pct.toFixed(1) + '" x="0" y="0"></rect></svg></div></section>';
+}
+const FEATURES = [['Add Items', 'Anyone in the family can add what they need.'], ['One person shops at a time', 'The shopper ticks items off. Others can still add.'],
+  ['Finish Shopping', 'Bought items move to history. The rest stays in the list.']];
+function screenList() {
+  const items = state.items, other = otherShopperId(), pausedBy = pausedByOtherId();
+  const f = ui.filter, visible = items.filter(i => f === 'all' || i.status === f);
+  let h = '<div class="scr-body">' + headerSimple('Shopping List') + sessionBanner();
+  const add = '<button type="button" class="btn" data-act="add-item" data-fk="add-item" data-t="' + (other || pausedBy ? 17 : items.length ? 6 : 9) + '">' + icon('i-plus') + 'Add Item</button>';
+  if (!items.length) {   // #7 (rev 4): explanatory cards, no filters
+    h += '<div class="empty compact"><div aria-hidden="true" class="ph-img" data-t="3">' + icon('i-cart', 'flip') + '</div>' +
+      '<div class="empty-msg"><p data-t="4" id="list-heading" tabindex="-1">Your list is empty</p><p class="lead" data-t="5">Add what your family needs. Everyone sees the same list.</p></div></div>' +
+      '<ul class="list" aria-label="How the shared list works" style="margin:0;padding:0;list-style:none">' + FEATURES.map((x, k) =>
+        '<li class="card feat" data-t="6"><span aria-hidden="true" class="feat-n">' + (k + 1) + '</span><div class="stack"><p class="feat-t" data-t="7">' + x[0] + '</p><p class="feat-d" data-t="8">' + x[1] + '</p></div></li>').join('') + '</ul>';
+  } else {
+    const n = k => k === 'all' ? items.length : items.filter(i => i.status === k).length;
+    h += '<h2 class="sr-only" id="list-heading" tabindex="-1">Shopping List Items</h2>';
+    h += '<div aria-label="Filter items by status" class="chips counted" role="group">' + FILTERS.map(x =>
+      '<button type="button" class="chip" aria-pressed="' + (x.key === f) + '" data-act="chip" data-filter="' + x.key + '" data-fk="chip:' + x.key + '" data-t="' + x.t + '">' + x.short + ' <span class="cnt">(' + n(x.key) + ')</span></button>').join('') + '</div>';
+    if (!visible.length) h += emptyBlock('i-cart', 'Nothing in ' + FILTERS.find(x => x.key === f).short, 'Choose All to see every item', false, true);   // F5-7
+    else h += '<div class="list">' + visible.map(listCard).join('') + '</div>';
+  }
+  h += '</div>';
+  let bar;
+  if (other) bar = '<div class="actbar one">' + add + '<span class="act-note" data-t="18">New items go straight to ' + esc(memberName(other)) + '’s checklist</span></div>';
+  else if (!items.length) bar = '<div class="actbar one">' + add + '</div>';
+  else bar = '<div class="actbar btn-row">' + add + '<button type="button" class="btn full primary" data-act="start" data-fk="start" data-t="' + (pausedBy ? '+' : 7) + '">' + icon('i-cart', 'flip') +
+      (pausedBy ? 'Continue ' + esc(memberName(pausedBy)) + '’s Shopping' : state.session.status === 'paused' ? 'Resume Shopping' : 'Start Shopping') + '</button></div>';
+  return { html: h + dock(bar + tabbar('list')) };
+}
+function listCard(i) {
+  const label = productLabel(i), named = otherShopperId() || pausedByOtherId();
+  let actions = '';
+  if (canEditItem(i)) actions += '<button type="button" class="icon-btn" data-act="edit" data-id="' + i.id + '" data-fk="edit:' + i.id + '" aria-label="Edit ' + esc(label) + '" data-t="' + (named ? 13 : 17) + '">' + icon('i-edit') + '</button>';
+  if (canDeleteItem(i)) actions += '<button type="button" class="icon-btn danger" data-act="delete" data-id="' + i.id + '" data-fk="delete:' + i.id + '" aria-label="Delete ' + esc(label) + '" data-t="' + (named ? 14 : 18) + '">' + icon('i-trash') + '</button>';
+  return '<article class="card card-i" data-status="' + i.status + '" aria-label="' + esc(label) + ', ' + ITEM_STATE_LABELS[i.status] + '"><div class="stack">' +
+    prodLine(i, named ? 11 : 13) + metaLine(i, named ? 12 : 14) + badge(i) + '</div>' + (actions ? '<div class="ico-acts">' + actions + '</div>' : '') + '</article>';
+}
+
+/* ---- #20 Shopping Mode (selected, rev 4): sectioned checklist ---- */
+function screenShop() {
+  const p = getProgress(), pct = p.total ? (100 * p.purchased / p.total) : 0;
+  let h = '<div class="scr-body">' + headerSimple('Shopping Mode');
+  h += '<section aria-label="Your shopping progress" class="session"><p class="sum" data-t="3"><bdi><b>' + p.purchased + ' of ' + p.total + '</b> in cart · <b>' + p.unavail + '</b> unavailable · <b>' + p.tobuy + '</b> to go</bdi></p>' +
+    '<div aria-label="Items in cart" aria-valuemax="' + p.total + '" aria-valuemin="0" aria-valuenow="' + p.purchased + '" aria-valuetext="' + p.purchased + ' of ' + p.total + ' items in cart" class="progress" data-t="4" role="progressbar">' +
+    '<svg aria-hidden="true" class="flip" preserveAspectRatio="none" viewBox="0 0 100 10"><rect class="pfill" height="10" width="' + pct.toFixed(1) + '" x="0" y="0"></rect></svg></div></section>';
+  h += '<p class="guide-row" data-t="5"><span class="gi"><span aria-hidden="true" class="gbox"></span>Tap when it’s in your cart</span><span class="gi">' + icon('i-slash', 'ic-s') + 'if you can’t find it</span></p>';
+  const sec = (key, title, t, emptyText, extra, first) => {
+    const its = state.items.filter(i => i.status === key);
+    const hid = first ? 'list-heading' : 'h-' + key;
+    return '<section aria-labelledby="' + hid + '" class="sec"><h2 class="h2" data-t="' + t + '" id="' + hid + '"' + (first ? ' tabindex="-1"' : '') + '>' + title + ' (' + its.length + ')</h2>' +
+      (its.length ? '<div class="list">' + its.map(shopRow).join('') + '</div>' : '<p class="sec-empty">' + emptyText + '</p>') + (extra || '') + '</section>';
+  };
+  h += sec('tobuy', 'To Buy', 6, 'Nothing left to buy.', '<button type="button" class="btn full" data-act="add-item" data-fk="add-item" data-t="16">' + icon('i-plus') + 'Add Item</button>', true);
+  h += sec('unavail', 'Unavailable', 7, 'No unavailable items.');
+  h += sec('purchased', 'In Cart', 8, 'Nothing in your cart yet.');
+  h += '</div>';
+  const bar = '<div class="actbar btn-row">' +
+    '<button type="button" class="btn" data-act="pause" data-fk="pause" data-t="9">' + icon('i-pause') + 'Pause Shopping</button>' +
+    '<button type="button" class="btn primary" data-act="finish-ask" data-fk="finish" data-t="10">' + icon('i-flag', 'flip') + 'Finish Shopping</button></div>';
+  return { html: h + dock(bar + tabbar('list')) };
+}
+function shopRow(i) {
+  const label = esc(productLabel(i)), on = i.status === ITEM_STATES.PURCHASED;
+  let lead = '', tail = '';
+  if (i.status === ITEM_STATES.UNAVAILABLE) {
+    lead = '<span aria-label="Unavailable" class="una-ic" data-t="12" role="img">' + icon('i-slash') + '</span>';
+    tail = '<button type="button" class="btn btn-sm" data-act="status" data-op="available" data-id="' + i.id + '" data-fk="found:' + i.id + '" aria-label="Found it: ' + label + '" data-t="14">Found It</button>';
+  } else {
+    lead = '<button type="button" class="cbox" role="checkbox" aria-checked="' + on + '" data-act="status" data-op="' + (on ? 'unpurchase' : 'purchase') + '" data-id="' + i.id + '" data-fk="cb:' + i.id + '" aria-label="' + label + ', in cart" data-t="11"><span class="box">' + icon('i-check') + '</span></button>';
+    if (!on) tail = '<button type="button" class="icon-btn warn" data-act="status" data-op="report" data-id="' + i.id + '" data-fk="na:' + i.id + '" aria-label="Can’t find ' + label + '" data-t="14">' + icon('i-slash') + '</button>';
+  }
+  return '<article class="card chk-row" data-status="' + i.status + '" aria-label="' + label + ', ' + (on ? 'In Cart' : ITEM_STATE_LABELS[i.status]) + '">' + lead +
+    '<div class="stack">' + prodLine(i, 11) + metaLine(i, 15) + '</div>' + tail + '</article>';
+}
+/* ---- #20 Finish Shopping confirmation (rev 4): dialog over the dimmed, inert checklist ---- */
+function screenFinish() {
+  const p = getProgress(), pl = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const behind = screenShop().html;
+  const h = '<div class="behind" inert aria-hidden="true">' + behind + '</div>' +
+    '<div class="confirm"><div aria-hidden="true" class="scrim" data-act="back"></div><div class="sheet" data-t="10·dlg">' +
+    '<h1 class="title" id="dlg-title" tabindex="-1">Finish Shopping?</h1><div class="dlg-msg" id="dlg-msg">' +
+    '<p class="line"><b>' + pl(p.tobuy, 'item', 'items') + '</b> still to buy and <b>' + pl(p.unavail, 'unavailable item', 'unavailable items') + '</b> will stay on the list as To Buy.</p>' +
+    '<p class="line"><b>' + pl(p.purchased, 'item', 'items') + '</b> in your cart will move to History.</p></div><div class="btn-row">' +
+    '<button type="button" class="btn primary" data-act="finish" data-fk="finish-confirm">Finish Shopping</button>' +
+    '<button type="button" class="btn" data-act="back" data-fk="cancel">Cancel</button></div></div></div>';
+  return { html: h, dialog: true, describedby: 'dlg-msg', initial: '[data-fk="finish-confirm"]', cancel: back };
+}
+
+/* Title row with the Clear action at the top (team feedback rev 2: moved up from below the list) */
+function titleRowWithClear(title, act, label, t, show) {
+  return '<div class="hdr-row"><h1 class="title" id="scr-title" tabindex="-1" data-t="1">' + title + '</h1>' +
+    (show ? '<button type="button" class="btn btn-sm danger" data-act="' + act + '" data-fk="' + act + '" data-t="' + t + '">' + label + '</button>' : '') + '</div>';
+}
+
+/* ---- #3 / #9 Purchase History ---- */
+function screenHistory() {
+  const has = state.history.length > 0;
+  let h = '<div class="scr-body">' + titleRowWithClear('Purchase History', 'open-clear-history', 'Clear History', 2, has);
+  if (!has) h += emptyBlock('i-clock', 'No History Has Been Recorded', '', true, false, '2·img', '2');
+  else {
+    h += '<div class="list">' + state.history.map(r => '<article class="card card-h">' +
+      '<p class="line" data-t="3"><span class="v v-prod">' + esc(productLabel(r)) + '</span></p>' +
+      '<button type="button" class="btn btn-sm" data-act="add-again" data-id="' + r.id + '" data-fk="add-again:' + r.id + '" aria-label="Add Again ' + esc(productLabel(r)) + '" data-t="6">Add Again</button>' +
+      '<p class="line" data-t="4"><span class="v v-qty">' + esc(quantityLabel(r)) + '</span></p>' +
+      '<p class="line span2" data-t="5"><span class="lbl">Purchased by</span><span class="v v-name">' + esc(memberName(r.purchasedBy)) + '</span><span class="sep">–</span>' +
+      '<time class="v v-time" datetime="' + isoOf(r.purchasedAt) + '">' + fmtAbsolute(r.purchasedAt) + '</time></p></article>').join('') + '</div>';
+  }
+  return { html: h + '</div>' + dock(tabbar('history')) };
+}
+
+/* ---- #4 Family (rev 2: members shown as a plain, non-interactive list) ---- */
+function screenFamily() {
+  const me = state.currentMemberId;
+  let h = '<div class="scr-body"><h1 class="title" id="scr-title" tabindex="-1" data-t="1">Family</h1>' +   // rev 4 (#4)
+    '<p class="line" data-t="2"><span class="v v-count">' + state.members.length + '</span><span class="lbl">family members</span></p>' +
+    '<ul class="member-list" aria-label="Family members">' +
+    state.members.map(m => m.id === me
+      ? '<li class="member-row current" data-t="3"><span class="v v-user">' + esc(m.name) + '</span><span class="you">' + icon('i-user', 'ic-s') + 'You</span></li>'
+      : '<li class="member-row" data-t="3"><span class="v v-user">' + esc(m.name) + '</span><span class="role">Member</span></li>').join('') + '</ul>' +
+    '<p class="line spaced" data-t="4"><span class="lbl strong">Current Family Member:</span><span class="v v-user">' + esc(currentMember().name) + '</span></p>' +
+    '<div class="frow wide"><span class="flabel" id="lbl-member" data-t="5">Switch Family Member</span><div class="dd">' +
+    selectButton('member', 'Switch family member', currentMember().name, 6) + '</div></div></div>';
+  return { html: h + dock(tabbar('family')) };
+}
+
+/* ---- #5 / #8 Activity ---- */
+function screenActivity() {
+  const has = state.activity.length > 0;
+  let h = '<div class="scr-body">' + titleRowWithClear('Activity', 'open-clear-activity', 'Clear Activity', 4, has) + '<h2 class="h2" data-t="2">Household Updates</h2>';
+  if (!has) h += emptyBlock('i-bell', 'No Activity Recorded', '', true, false, '3·img', '3');
+  else {
+    const fresh = ui.newActivity || new Set();
+    h += '<div class="list">' + state.activity.map(a => '<article class="card col' + (fresh.has(a.id) ? ' unread' : '') + '" data-t="3">' + (fresh.has(a.id) ? '<span class="new-tag">New</span>' : '') +
+      '<p class="line"><span class="v v-text"><b>' + esc(memberName(a.memberId)) + '</b> ' + esc(a.text) + '</span></p>' +
+      '<p class="line"><time class="v v-time" datetime="' + isoOf(a.at) + '">' + fmtRelative(a.at) + '</time></p></article>').join('') + '</div>';
+  }
+  return { html: h + '</div>' + dock(tabbar('activity')) };
+}
+
+/* ---- shared select (Unit, Member) ---- */
+function selectButton(field, aname, value, t) {
+  const shown = value || '';
+  return '<button type="button" aria-expanded="false" aria-haspopup="listbox" class="field select" data-act="select" data-field="' + field + '" data-fk="select:' + field + '"' +
+    ' aria-label="' + esc(aname) + ', ' + esc(shown || 'none selected') + '" data-aname="' + esc(aname) + '" data-t="' + t + '">' +
+    '<span class="sv-text">' + esc(shown) + '</span>' + icon('i-caret', 'caret') + '</button>';
+}
+/* ---- searchable field (Product, Country): approved field style + caret, typing filters ---- */
+function comboField(id, value, err, placeholder, t, menuId) {
+  return '<div class="field select combo' + (err ? ' invalid' : '') + '" data-t="' + t + '"><input id="' + id + '" class="field-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' + menuId + '"' +
+    ' autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" maxlength="' + MAX_TEXT_LENGTH + '"' + (placeholder ? ' placeholder="' + placeholder + '"' : '') + ' data-fk="' + id + '" value="' + esc(value) + '"' +
+    (err ? ' aria-invalid="true" aria-describedby="err-' + id + '"' : '') + '>' + icon('i-caret', 'caret') + '</div>';
+}
+const errLine = (id, msg) => msg ? '<p class="field-error" id="err-' + id + '">' + icon('i-alert', 'ic-s') + esc(msg) + '</p>' : '';
+
+/* ---- #2 Add Item / #13 Update Item (shared form) ---- */
+function screenItemForm(mode) {
+  const f = ui.form, e = ui.errors, isAdd = mode === 'add';
+  const item = isAdd ? null : itemById(ui.editId);
+  let h = '<div class="scr-body"><h1 class="title" id="dlg-title" tabindex="-1" data-t="1">' + (isAdd ? 'Add Item' : 'Edit Item') + '</h1><div class="form spread">';
+  if (isAdd) {
+    h += '<div class="fgroup"><label class="flabel" for="f-product" data-t="2">Product</label><div class="dd">' +
+      comboField('f-product', f.product, e.product, 'Select or search for product', 3, 'f-product-menu') + '</div>' + errLine('f-product', e.product) + '</div>';
+  } else {
+    h += '<div class="fgroup"><span class="flabel" id="lbl-product" data-t="2">Product</span><span aria-label="Product, ' + esc(item.product) + ' (cannot be changed)" aria-readonly="true" class="field readonly" data-t="3" role="textbox"><span class="v v-prod">' + esc(item.product) + '</span></span></div>';
+  }
+  const qn = parseQty(f.qtyText);
+  h += '<div class="fgroup"><div class="frow"><label class="flabel" id="lbl-qty" for="f-qty" data-t="4">Quantity</label><div class="stepper" role="group" aria-labelledby="lbl-qty" data-t="5">' +
+    '<button type="button" aria-label="Decrease quantity by a half" class="step" data-act="minus" data-fk="minus"' + (!(qn > QTY_STEP) ? ' disabled' : '') + '>' + icon('i-minus') + '</button>' +
+    '<span class="field val' + (e.quantity ? ' invalid' : '') + '"><input id="f-qty" class="field-input qty-input" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="go" maxlength="7" data-fk="f-qty" value="' + esc(f.qtyText) + '"' +
+    (e.quantity ? ' aria-invalid="true" aria-describedby="err-f-qty"' : (ui.editFrom && !isAdd ? ' aria-describedby="hint-qty"' : '')) + '></span>' +
+    '<button type="button" aria-label="Increase quantity by a half" class="step" data-act="plus" data-fk="plus"' + (qn >= MAX_QUANTITY ? ' disabled' : '') + '>' + icon('i-plus') + '</button></div></div>' +
+    errLine('f-qty', e.quantity) + (ui.editFrom && !isAdd ? '<p class="field-hint" id="hint-qty">On the list now: ' + esc(ui.editFrom) + '</p>' : '') + '</div>';
+  h += '<div class="frow"><span class="flabel" data-t="6">Unit</span><div class="dd">' + selectButton('unit', 'Unit', f.unit, 7) + '</div></div>';
+  h += '<div class="frow"><label class="flabel" for="f-brand" data-t="8">Brand <span class="opt">(optional)</span></label><div class="field' + (e.brand ? ' invalid' : '') + '" data-t="9">' +
+    '<input id="f-brand" class="field-input" type="text" autocomplete="off" autocapitalize="words" enterkeyhint="go" maxlength="' + MAX_TEXT_LENGTH + '" data-fk="f-brand" value="' + esc(f.brand) + '"></div></div>';
+  h += '<div class="fgroup"><div class="frow"><label class="flabel" for="f-country" data-t="10">Country <span class="opt">(optional)</span></label><div class="dd">' +
+    comboField('f-country', f.country, e.country, '', 11, 'f-country-menu') + '</div></div>' + errLine('f-country', e.country) + '</div>';
+  h += '</div><div class="btn-row bottom">' + (isAdd
+    ? '<button type="button" class="btn primary" data-act="add-submit" data-fk="add-submit" data-t="15">Add to Shopping List</button><button type="button" class="btn" data-act="back" data-fk="cancel" data-t="14">Cancel</button>'
+    : '<button type="button" class="btn primary" data-act="update-submit" data-fk="update-submit" data-t="15">Save</button><button type="button" class="btn" data-act="update-cancel" data-fk="cancel" data-t="14">Cancel</button>') + '</div></div>';
+  return { html: h + '<div class="dock dlg"></div>', dialog: true, initial: isAdd ? '#f-product' : '[data-fk="plus"]', cancel: isAdd ? back : backToBase };
+}
+
+/* ---- #12 Duplicate Item ---- */
+function screenDuplicate() {   // F5-2 (rev 5): shows the existing and the new quantity
+  const m = itemById(ui.dupId), pf = ui.pendingForm;
+  const h = '<div class="scr-body"><h1 class="title" id="dlg-title" tabindex="-1" data-t="1">Duplicate Item</h1><div class="dlg-msg" id="dlg-msg" data-t="2">' +
+    '<p class="line"><span class="q">“</span><span class="item">' + esc(m ? productLabel(m) : '') + '</span><span class="q">”</span> is already on the shopping list (' + esc(m ? quantityLabel(m) : '') + ').</p>' +
+    (pf && m && (pf.quantity !== m.quantity || pf.unit !== m.unit)
+      ? '<p class="line">Edit it to <span class="item">' + esc(quantityLabel(pf)) + '</span>?</p>' : '<p class="line">Do you want to edit the existing item?</p>') + '</div><div class="btn-row">' +
+    '<button type="button" class="btn primary" data-act="dup-update" data-fk="dup-update" data-t="3">Edit Item</button>' +
+    '<button type="button" class="btn" data-act="back" data-fk="cancel" data-t="4">Cancel</button></div></div>';
+  return { html: h + '<div class="dock dlg"></div>', dialog: true, describedby: 'dlg-msg', initial: '[data-fk="dup-update"]', cancel: back };
+}
+/* ---- NEW (rev 2): confirm moving a Purchased / Unavailable duplicate back to To Buy (reuses #12 layout) ---- */
+function screenReactivate() {
+  const m = itemById(ui.dupId), st = m ? ITEM_STATE_LABELS[m.status] : '';
+  const h = '<div class="scr-body"><h1 class="title" id="dlg-title" tabindex="-1">Move Back to To Buy?</h1><div class="dlg-msg" id="dlg-msg">' +
+    '<p class="line"><span class="q">“</span><span class="item">' + esc(m ? productLabel(m) : '') + '</span><span class="q">”</span> is marked as ' + st + '.</p>' +
+    '<p class="line">To edit it, it will move back to the To Buy list when you save.</p></div><div class="btn-row">' +
+    '<button type="button" class="btn primary" data-act="reactivate-confirm" data-fk="reactivate-confirm">Continue</button>' +
+    '<button type="button" class="btn" data-act="back" data-fk="cancel">Cancel</button></div></div>';
+  return { html: h + '<div class="dock dlg"></div>', dialog: true, describedby: 'dlg-msg', initial: '[data-fk="reactivate-confirm"]', cancel: back };
+}
+
+/* ---- F5-6 (rev 5): near-duplicate soft warning ---- */
+function screenSimilar() {
+  const ms = (ui.similarIds || []).map(itemById).filter(Boolean), pf = ui.pendingForm;
+  const h = '<div class="scr-body"><h1 class="title" id="dlg-title" tabindex="-1">Similar Item</h1><div class="dlg-msg" id="dlg-msg">' +
+    '<p class="line">Your list already has:</p><ul class="sim-list">' + ms.map(m => '<li><span class="item">' + esc(productLabel(m)) + '</span> · ' + esc(quantityLabel(m)) +
+    ' <span class="lbl">(' + ITEM_STATE_LABELS[m.status] + ')</span></li>').join('') + '</ul>' +
+    '<p class="line">Add <span class="q">“</span><span class="item">' + esc(pf ? productLabel(pf) : '') + '</span><span class="q">”</span> as a separate item?</p></div><div class="btn-row">' +
+    '<button type="button" class="btn primary" data-act="add-anyway" data-fk="add-anyway">Add Anyway</button>' +
+    '<button type="button" class="btn" data-act="back" data-fk="cancel">Cancel</button></div></div>';
+  return { html: h + '<div class="dock dlg"></div>', dialog: true, describedby: 'dlg-msg', initial: '[data-fk="cancel"]', cancel: back };
+}
+
+/* ---- #14 / #15 / #16 confirmations ---- */
+function confirmScreen(title, msgHtml, act, label) {
+  const h = '<div class="scr-body"><h1 class="title" id="dlg-title" tabindex="-1" data-t="1">' + title + '</h1><div class="dlg-msg" id="dlg-msg" data-t="2">' + msgHtml + '</div><div class="btn-row">' +
+    '<button type="button" class="btn danger-fill" data-act="' + act + '" data-fk="' + act + '" data-t="3">' + label + '</button>' +
+    '<button type="button" class="btn" data-act="back" data-fk="cancel" data-t="4">Cancel</button></div></div>';
+  return { html: h + '<div class="dock dlg"></div>', dialog: true, describedby: 'dlg-msg', initial: '[data-fk="cancel"]', cancel: back };
+}
+function screenRemove() {
+  const i = itemById(ui.removeId);
+  return confirmScreen('Delete Item', '<p class="line"><span class="q">“</span><span class="item">' + esc(i ? productLabel(i) : '') + '</span><span class="q">”</span> will be deleted from the shopping list.</p>', 'confirm-remove', 'Delete');   // F5-9
+}
+const screenClearHistory = () => confirmScreen('Clear History', '<p class="line">Are you sure you want to clear the purchase history for all family members?</p>', 'confirm-clear-history', 'Clear History');
+const screenClearActivity = () => confirmScreen('Clear Activity', '<p class="line">Are you sure you want to clear the activity records for all family members?</p>', 'confirm-clear-activity', 'Clear Activity');
+
+const SCREENS = {
+  list: screenList, shop: screenShop, history: screenHistory, family: screenFamily, activity: screenActivity,
+  add: () => screenItemForm('add'), update: () => screenItemForm('update'), dup: screenDuplicate, reactivate: screenReactivate,
+  remove: screenRemove, clearHistory: screenClearHistory, clearActivity: screenClearActivity, finish: screenFinish, similar: screenSimilar
+};
+
+const scr = document.getElementById('app');
+const view = document.getElementById('view');
+let current = null, lastScreen = null;
+
+/* Keep the List tab honest: the active shopper always sees Shopping Mode; nobody else can. */
+function normalizeScreen() {
+  if (ui.screen === 'list' && isCurrentShopper()) ui.screen = 'shop';
+  if (ui.screen === 'shop' && !isCurrentShopper()) ui.screen = 'list';
+  if (ui.screen === 'finish' && !isCurrentShopper()) { ui.screen = 'list'; ui.stack = []; }
+  if (ui.screen === 'update') { const it = itemById(ui.editId); if (!it || (!canEditItem(it) && !ui.reactivate)) { ui.screen = 'list'; ui.stack = []; } }
+  if ((ui.screen === 'dup' || ui.screen === 'reactivate') && !itemById(ui.dupId)) { ui.screen = 'add'; }
+  if (ui.screen === 'similar' && !(ui.similarIds || []).some(itemById)) { ui.screen = 'add'; }
+  if (ui.screen === 'remove' && !itemById(ui.removeId)) { ui.screen = 'list'; ui.stack = []; }
+}
+
+/* opts: initialFocus, focusKey, focusSelector, restoreScroll */
+function render(opts) {
+  opts = opts || {};
+  closeMenu(false); closeCombo();
+  const ae = document.activeElement;
+  const prevKey = ae && scr.contains(ae) && ae.dataset ? ae.dataset.fk : null;
+  const hadFocusInApp = ae && scr.contains(ae);
+  if (lastScreen) ui.scroll[lastScreen] = window.scrollY;
+  normalizeScreen();
+  if (ui.screen === 'activity' && lastScreen !== 'activity') {   // F5-3: entering Activity marks it read; unread entries get a "New" tag
+    ui.newActivity = new Set(unreadActivity(state.currentMemberId).map(a => a.id));
+    state.readUpTo[state.currentMemberId] = state.seq.activity;
+  }
+  const sameScreen = ui.screen === lastScreen;
+  const y = window.scrollY;
+  current = SCREENS[ui.screen]();
+  if (current.dialog) {
+    scr.setAttribute('role', 'dialog'); scr.setAttribute('aria-modal', 'true'); scr.setAttribute('aria-labelledby', 'dlg-title');
+    if (current.describedby) scr.setAttribute('aria-describedby', current.describedby); else scr.removeAttribute('aria-describedby');
+  } else { ['role', 'aria-modal', 'aria-labelledby', 'aria-describedby'].forEach(a => scr.removeAttribute(a)); }
+  scr.appendChild(toastEl);                       // keep the persistent toast out of the replaced markup
+  view.innerHTML = current.html;
+  const d = view.querySelector(':scope > .dock, :scope > .behind > .dock'); if (d) d.appendChild(toastEl);
+  fitDock();   // rev 6 (A6-15)
+  /* scrolling: same screen keeps its position; returning from a dialog restores it; anything else starts at the top */
+  window.scrollTo(0, sameScreen ? y : (opts.restoreScroll ? (ui.scroll[ui.screen] || 0) : 0));
+  if (!sameScreen && !opts.restoreScroll) ui.scroll[ui.screen] = 0;
+  lastScreen = ui.screen;
+  let target = null;
+  if (opts.initialFocus && current.initial) target = view.querySelector(current.initial);
+  if (!target && opts.focusKey) target = byKey(opts.focusKey);
+  if (!target && opts.focusSelector) target = view.querySelector(opts.focusSelector);
+  if (!target && hadFocusInApp && prevKey) target = byKey(prevKey);
+  if (target && target.disabled) target = target.dataset.fk === 'minus' ? byKey('plus') : byKey('minus');
+  if (!target && (hadFocusInApp || opts.initialFocus || opts.focusKey || opts.focusSelector)) target = view.querySelector('#list-heading, #scr-title, #dlg-title');
+  if (target) { target.focus({ preventScroll: true }); revealIfHidden(target); }
+}
+function revealIfHidden(el) {
+  const r = el.getBoundingClientRect(), d = view.querySelector('.dock');
+  const limit = window.innerHeight - (d && !d.classList.contains('dock-static') ? d.offsetHeight : 0);
+  if (r.top < 0 || r.bottom > limit) el.scrollIntoView({ block: 'nearest' });
+}
+function byKey(k) { return k ? view.querySelector('[data-fk="' + CSS.escape(k) + '"]') : null; }
+function activeKey() { const a = document.activeElement; return a && a.dataset ? a.dataset.fk || null : null; }
+
+/* ---- feedback: visible toast + screen-reader live region ---- */
+const toastEl = document.getElementById('toast');
+const liveEl = document.getElementById('live');
+let toastTimer = null, toastUndo = null, toastMs = 0;
+const toastAct = toastEl.querySelector('.toast-act');
+/* F5-5 / F5-8 (rev 5): short message; optional Undo; errors and Undo stay longer; hover or focus pauses the timer */
+function feedback(message, kind, spoken, undo) {
+  toastEl.querySelector('.toast-msg').textContent = message;
+  toastEl.querySelector('use').setAttribute('href', kind === 'error' ? '#i-alert' : '#i-check');
+  toastEl.classList.toggle('error', kind === 'error');
+  toastUndo = undo || null; toastAct.hidden = !undo; toastEl.classList.toggle('has-act', !!undo);
+  if (undo) toastEl.removeAttribute('aria-hidden'); else toastEl.setAttribute('aria-hidden', 'true');
+  toastEl.classList.add('show');
+  toastMs = undo ? TOAST_MS.undo : kind === 'error' ? TOAST_MS.error : TOAST_MS.success; armToast();
+  liveEl.textContent = ''; setTimeout(() => { liveEl.textContent = (spoken || message) + (undo ? '. Undo is available.' : ''); }, 30);
+}
+function armToast() { clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, toastMs); }
+function announce(text) { liveEl.textContent = ''; setTimeout(() => { liveEl.textContent = text; }, 30); }
+function hideToast() { clearTimeout(toastTimer); toastEl.classList.remove('show'); toastUndo = null; toastAct.hidden = true; toastEl.classList.remove('has-act'); toastEl.setAttribute('aria-hidden', 'true'); }
+['pointerenter', 'focusin'].forEach(t => toastEl.addEventListener(t, () => clearTimeout(toastTimer)));
+['pointerleave', 'focusout'].forEach(t => toastEl.addEventListener(t, () => { if (toastEl.classList.contains('show')) armToast(); }));
+toastAct.addEventListener('click', ev => { ev.stopPropagation(); const fn = toastUndo; hideToast(); if (fn) fn(); });
+
+/* =====================================================================
+   5. NAVIGATION
+   ===================================================================== */
+let lastActKey = null;   // key of the control that triggered the current action (Safari doesn't focus tapped buttons)
+function openDialog(screen) { ui.stack.push({ screen: ui.screen, fk: lastActKey || activeKey() }); ui.screen = screen; hideToast(); render({ initialFocus: true }); }
+function back() {
+  const e = ui.stack.pop(); ui.screen = e ? e.screen : 'list';
+  render({ focusKey: e && e.fk, initialFocus: !BASE_SCREENS.includes(ui.screen) && !(e && e.fk), restoreScroll: true });
+}
+function backToBase(focusOverride) {
+  let e; do { e = ui.stack.pop(); } while (e && !BASE_SCREENS.includes(e.screen));
+  ui.screen = e ? e.screen : 'list'; ui.stack = []; ui.reactivate = false; ui.editFrom = null;
+  render({ focusKey: focusOverride || (e && e.fk), focusSelector: '#list-heading, #scr-title', restoreScroll: true });
+}
+function goTab(tab, fromKey) {
+  ui.stack = []; hideToast();
+  ui.screen = tab === 'list' ? (isCurrentShopper() ? 'shop' : 'list') : tab;
+  render({ focusKey: fromKey && fromKey.indexOf('tab:') === 0 ? fromKey : 'tab:' + tab });
+}
+
+/* =====================================================================
+   6. EVENT HANDLERS (each calls a business rule, then renders the result)
+   ===================================================================== */
+function emptyForm() { return { product: '', brand: '', country: '', quantity: 1, qtyText: '1', unit: DEFAULT_UNIT }; }
+/* Copy of the form with typed text resolved to known product / country names */
+function resolvedForm() { return Object.assign({}, ui.form, { product: canonicalProduct(ui.form.product), country: resolveCountry(ui.form.country), quantity: parseQty(ui.form.qtyText) }); }
+function showFormErrors(errors) {
+  ui.errors = errors; render({ focusSelector: '[aria-invalid="true"]' });
+  const inline = ['product', 'quantity', 'country', 'brand'].filter(k => errors[k]);
+  const other = Object.keys(errors).filter(k => !inline.includes(k));
+  if (other.length) feedback(errors[other[0]], 'error'); else announce(errors[inline[0]]);
+}
+
+const ACTIONS = {
+  tab: el => goTab(el.dataset.tab, el.dataset.fk),
+  chip: el => { ui.filter = el.dataset.filter; render({ focusKey: el.dataset.fk });
+    const n = ui.filter === 'all' ? state.items.length : state.items.filter(i => i.status === ui.filter).length;
+    announce('Showing ' + FILTERS.find(x => x.key === ui.filter).label + ': ' + n + (n === 1 ? ' item' : ' items')); },
+  'add-item': () => { ui.form = emptyForm(); ui.errors = {}; openDialog('add'); },
+  'add-again': el => {
+    const r = state.history.find(x => x.id === el.dataset.id); if (!r) return feedback('This history record no longer exists.', 'error');
+    ui.form = { product: r.product, brand: r.brand, country: r.country, quantity: r.quantity, qtyText: fmtQty(r.quantity), unit: r.unit }; ui.errors = {}; openDialog('add');
+  },
+  back: () => back(),
+  minus: () => stepQuantity(-1),
+  plus: () => stepQuantity(1),
+  select: el => toggleSelectMenu(el),
+  'add-submit': () => {
+    const form = resolvedForm(), res = addItem(form);
+    if (res.ok) { backToBase(); feedback(res.item.product + ' added', 'success', productLabel(res.item) + ' added to the shopping list'); return; }
+    if (res.code === 'invalid') return showFormErrors(res.errors);
+    ui.pendingForm = form; ui.errors = {};   // F5-2: keep what was typed (e.g. quantity 5) for the next step
+    if (res.code === 'duplicate') { ui.dupId = res.match.id; openDialog('dup'); announce('Duplicate item. ' + productLabel(res.match) + ' is already on the shopping list.'); }
+    if (res.code === 'similar') { ui.similarIds = res.matches.map(m => m.id); openDialog('similar'); announce('Similar item already on the list.'); }
+  },
+  'add-anyway': () => {   // F5-6: the user accepts the near duplicate
+    const res = addItem(ui.pendingForm, { allowSimilar: true });
+    if (res.ok) { backToBase(); feedback(res.item.product + ' added', 'success', productLabel(res.item) + ' added to the shopping list as a separate item'); return; }
+    back(); feedback(res.message, 'error');
+  },
+  'dup-update': () => {
+    const m = itemById(ui.dupId);
+    if (!m) return feedback('The matching item is no longer on the list.', 'error');
+    if (!canEditItem(m)) { openDialog('reactivate'); return; }        // rev 2: confirm before moving back to To Buy
+    startEdit(m, true, false, ui.pendingForm);
+  },
+  'reactivate-confirm': () => {
+    const m = itemById(ui.dupId);
+    if (!m) return feedback('The matching item is no longer on the list.', 'error');
+    if (m.status === ITEM_STATES.PURCHASED && state.session.status === 'active' && !isCurrentShopper())
+      announce(memberName(state.session.shopperId) + ' is shopping. Saving will move this item back to their checklist.');
+    startEdit(m, true, true, ui.pendingForm);
+  },
+  edit: el => { const i = itemById(el.dataset.id); if (!canEditItem(i)) return feedback('Purchased items can’t be edited.', 'error'); startEdit(i, false, false); },
+  'update-cancel': () => backToBase(),
+  'update-submit': () => {
+    const res = updateItem(ui.editId, resolvedForm(), { reactivate: ui.reactivate });
+    if (!res.ok) { if (res.code === 'invalid') return showFormErrors(res.errors); return feedback(res.message, 'error'); }
+    backToBase('edit:' + res.item.id);
+    if (!res.changed) return feedback('No changes');
+    feedback(res.item.product + (res.movedFrom ? ' back in To Buy' : ' saved'), 'success', (res.movedFrom ? 'Moved back to To Buy and edited: ' : 'Saved: ') + productLabel(res.item) + ', ' + quantityLabel(res.item));
+  },
+  delete: el => { const i = itemById(el.dataset.id); if (!canDeleteItem(i)) return feedback('Purchased items can’t be deleted.', 'error'); ui.removeId = i.id; openDialog('remove'); },
+  'confirm-remove': () => {
+    const res = removeItem(ui.removeId, true);
+    if (!res.ok) { backToBase(); return feedback(res.message, 'error'); }
+    backToBase('__none');
+    feedback(res.item.product + ' deleted', 'success', productLabel(res.item) + ' deleted from the shopping list', () => {   // F5-5 Undo
+      if (!itemById(res.item.id)) state.items.splice(Math.min(res.index, state.items.length), 0, res.item);
+      state.activity = state.activity.filter(a => a.id !== res.logId);
+      render(); feedback(res.item.product + ' restored');
+    });
+  },
+  start: () => {
+    const res = startShopping();
+    if (!res.ok) return feedback(res.message, 'error');
+    ui.stack = []; ui.screen = 'shop'; render({ focusSelector: '#scr-title' });
+    const p = getProgress();
+    announce((res.takeOverFrom ? 'You continued ' + memberName(res.takeOverFrom) + '’s shopping. ' : res.resumed ? 'Shopping resumed. ' : 'Shopping started. ') + p.purchased + ' of ' + p.total + ' items in cart.');
+  },
+  status: el => {
+    const op = el.dataset.op, id = el.dataset.id;
+    const res = changeItemStatus(id, op);
+    if (!res.ok) { render(); return feedback(res.message, 'error'); }
+    render({ focusKey: (op === 'report' ? 'found:' : 'cb:') + id });   // rev 4: the row moves section; focus follows it
+    const p = getProgress();
+    const nm = res.item.product;   // F5-8: short messages
+    const msg = { purchase: nm + ' in cart', unpurchase: nm + ' back to To Buy', report: nm + ' unavailable', available: nm + ' back to To Buy' }[op];
+    feedback(msg, 'success', msg + '. ' + p.purchased + ' of ' + p.total + ' items in cart.');
+  },
+  pause: () => {
+    const res = pauseShopping(); if (!res.ok) return feedback(res.message, 'error');
+    ui.stack = []; ui.screen = 'list'; render({ focusKey: 'start' });
+    feedback('Shopping paused', 'success', 'Shopping paused. Progress saved: ' + res.progress.purchased + ' of ' + res.progress.total + ' in cart.');
+  },
+  'finish-ask': () => openDialog('finish'),   // rev 4: confirmation first (#20 sticky note)
+  finish: () => {
+    const res = finishShopping(); if (!res.ok) { ui.stack = []; ui.screen = 'list'; render(); return feedback(res.message, 'error'); }
+    ui.stack = []; ui.screen = 'list'; render({ focusSelector: '#list-heading' });
+    feedback('Shopping finished · ' + res.archived + ' to History', 'success', 'Shopping finished. ' + res.archived + (res.archived === 1 ? ' item' : ' items') + ' moved to Purchase History' +
+      (res.returned ? '; ' + res.returned + ' unavailable back to To Buy.' : '.'));
+  },
+  'open-clear-history': () => openDialog('clearHistory'),
+  'confirm-clear-history': () => {
+    const res = clearHistory(true); backToBase('__none');
+    if (!res.ok) return feedback(res.message, 'error');
+    feedback('History cleared', 'success', 'Purchase history cleared for all family members', () => {   // F5-5 Undo
+      state.history = state.history.concat(res.removed); state.activity = state.activity.filter(a => a.id !== res.logId);
+      render(); feedback('History restored');
+    });
+  },
+  'open-clear-activity': () => openDialog('clearActivity'),
+  'confirm-clear-activity': () => {
+    const res = clearActivity(true); backToBase('__none');
+    if (!res.ok) return feedback(res.message, 'error');
+    feedback('Activity cleared', 'success', 'Activity cleared for all family members', () => {   // F5-5 Undo
+      state.activity = state.activity.concat(res.removed); render(); feedback('Activity restored');
+    });
+  }
+};
+
+function startEdit(item, fromDialog, reactivate, incoming) {   // F5-2: incoming = the values typed in Add Item (duplicate path)
+  ui.editId = item.id; ui.reactivate = !!reactivate; ui.errors = {};
+  ui.form = { product: item.product, brand: item.brand, country: item.country, quantity: item.quantity, qtyText: fmtQty(item.quantity), unit: item.unit };
+  ui.editFrom = null;
+  if (incoming && Number.isFinite(incoming.quantity) && (incoming.quantity !== item.quantity || incoming.unit !== item.unit)) {
+    ui.editFrom = quantityLabel(item);
+    Object.assign(ui.form, { quantity: incoming.quantity, qtyText: fmtQty(incoming.quantity), unit: incoming.unit });
+  }
+  if (fromDialog) { ui.stack.push({ screen: ui.screen, fk: null }); ui.screen = 'update'; hideToast(); render({ initialFocus: true }); }
+  else openDialog('update');
+}
+function stepQuantity(d) {   // F5-4: halves; a typed amount like 1.25 snaps to the next half (1.5 / 1)
+  const cur = parseQty(ui.form.qtyText), base = Number.isFinite(cur) ? cur : 0;
+  const n = d > 0 ? Math.floor(base / QTY_STEP + 1e-9) * QTY_STEP + QTY_STEP : Math.ceil(base / QTY_STEP - 1e-9) * QTY_STEP - QTY_STEP;
+  if (n < QTY_STEP) { announce('Quantity can’t be less than ' + fmtQty(QTY_STEP) + ' with the − button. Type a smaller amount if needed.'); return; }   // handler guard, not only disabled −
+  if (n > MAX_QUANTITY) { announce('Quantity can’t be more than ' + MAX_QUANTITY + '.'); return; }
+  ui.form.quantity = n; ui.form.qtyText = fmtQty(n); delete ui.errors.quantity; render(); announce('Quantity ' + fmtQty(n));
+}
+function submitCurrentForm() { const a = ui.screen === 'add' ? 'add-submit' : ui.screen === 'update' ? 'update-submit' : null; if (a) ACTIONS[a](); }
+
+/* ---- select menus (Unit, Member): rung-2 menu + arrow keys (A-06) ---- */
+let openMenuEl = null;
+function selectOptions(field) {
+  if (field === 'unit') return UNITS.map(u => ({ value: u, label: u, selected: ui.form.unit === u }));
+  return state.members.map(m => ({ value: m.id, label: m.name, selected: m.id === state.currentMemberId }));
+}
+function toggleSelectMenu(btn) {
+  const wasOpen = btn.getAttribute('aria-expanded') === 'true';
+  closeMenu(false); closeCombo(); if (wasOpen) return;
+  const field = btn.dataset.field;
+  const ul = document.createElement('ul'); ul.className = 'menu' + (field === 'unit' ? ' scroll' : ''); ul.setAttribute('role', 'listbox'); ul.setAttribute('aria-label', btn.dataset.aname);
+  selectOptions(field).forEach(o => {
+    const li = document.createElement('li'); li.setAttribute('role', 'none'); const ob = document.createElement('button'); ob.type = 'button';
+    ob.setAttribute('role', 'option'); ob.setAttribute('aria-selected', String(o.selected));
+    ob.textContent = o.label; if (o.selected) ob.insertAdjacentHTML('beforeend', icon('i-check'));
+    ob.addEventListener('click', ev => { ev.stopPropagation(); chooseSelect(field, o.value, btn.dataset.fk); });
+    li.appendChild(ob); ul.appendChild(li);
+  });
+  btn.after(ul); btn.setAttribute('aria-expanded', 'true'); openMenuEl = ul;
+  const sel = ul.querySelector('[aria-selected="true"]') || ul.querySelector('button'); sel.focus(); sel.scrollIntoView({ block: 'nearest' });
+}
+function chooseSelect(field, value, fk) {
+  closeMenu(false);
+  if (field === 'unit') { ui.form.unit = value; render({ focusKey: fk }); announce('Unit ' + value); }
+  else {
+    const res = switchMember(value); if (!res.ok) return feedback(res.message, 'error');
+    render({ focusKey: fk });
+    const other = otherShopperId();
+    feedback('Using as ' + currentMember().name, 'success', 'Now using the app as ' + currentMember().name + (other ? '. ' + memberName(other) + ' is shopping' : isCurrentShopper() ? '. Your shopping session is active' : ''));
+  }
+}
+function closeMenu(refocus) {
+  if (!openMenuEl) return;
+  const btn = openMenuEl.previousElementSibling; openMenuEl.remove(); openMenuEl = null;
+  if (btn) { btn.setAttribute('aria-expanded', 'false'); if (refocus) btn.focus(); }
+}
+
+/* ---- searchable fields (Product: predefined + previously used + custom; Country: full list) ---- */
+const COMBOS = {
+  'f-product': { field: 'product', label: 'Products', allowCustom: true,
+    options: q => {
+      const seen = new Set(), list = [];
+      state.previouslyUsedProducts.forEach(p => { if (!seen.has(norm(p))) { seen.add(norm(p)); list.push({ value: p, label: p, tag: 'Previously used' }); } });
+      PREDEFINED_PRODUCTS.forEach(p => { if (!seen.has(norm(p))) { seen.add(norm(p)); list.push({ value: p, label: p }); } });
+      const ranked = rankMatches(list, q), typed = clean(q);
+      /* rev 4.1: a name that isn't in the list is offered as the first option ("+ test · New product") */
+      if (typed && !list.some(o => norm(o.label) === norm(typed))) ranked.unshift({ value: typed, label: typed, tag: 'New product', add: true });
+      return ranked;
+    },
+    none: q => 'No match. “' + clean(q) + '” will be added as a new product.' },
+  'f-country': { field: 'country', label: 'Countries', allowCustom: false,
+    options: q => {
+      const list = COUNTRIES.map(c => ({ value: c, label: c }));
+      if (!fold(q)) return [{ value: '', label: 'Not specified' }].concat(list);
+      const alias = COUNTRY_ALIASES[fold(q)];
+      const ranked = rankMatches(list, q);
+      return alias && !ranked.some(o => o.value === alias) ? [{ value: alias, label: alias }].concat(ranked) : ranked;
+    },
+    none: q => 'No country matches “' + clean(q) + '”.' }
+};
+function rankMatches(list, q) {        // starts-with first, then contains; accent-insensitive
+  const t = fold(q); if (!t) return list;
+  const starts = list.filter(o => fold(o.label).startsWith(t) || fold(o.label).split(/[\s-]/).some(w => w.startsWith(t)));
+  const contains = list.filter(o => !starts.includes(o) && fold(o.label).includes(t));
+  return starts.concat(contains);
+}
+let combo = { id: null, active: -1 };
+function openCombo(id) {
+  const input = document.getElementById(id); if (!input) return;
+  closeCombo(); closeMenu(false);
+  const cfg = COMBOS[id], opts = cfg.options(input.value);
+  const ul = document.createElement('ul'); ul.className = 'menu scroll combo-menu'; ul.id = id + '-menu'; ul.setAttribute('role', 'listbox'); ul.setAttribute('aria-label', cfg.label);
+  if (!opts.length) { const li = document.createElement('li'); li.className = 'menu-empty'; li.setAttribute('role', 'presentation'); li.textContent = cfg.none(input.value); ul.appendChild(li); }
+  opts.forEach((o, i) => {
+    const li = document.createElement('li'); li.id = id + '-opt-' + i; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+    li.dataset.value = o.value; li.textContent = o.label;
+    if (o.add) { li.classList.add('opt-add'); li.insertAdjacentHTML('afterbegin', icon('i-plus', 'ic-s')); li.setAttribute('aria-label', 'Add ' + o.label + ' as a new product'); }
+    if (o.tag) li.insertAdjacentHTML('beforeend', '<span class="lbl">' + esc(o.tag) + '</span>');
+    li.addEventListener('pointerdown', ev => ev.preventDefault());
+    li.addEventListener('mousedown', ev => ev.preventDefault());
+    li.addEventListener('click', () => chooseCombo(id, o.value));
+    ul.appendChild(li);
+  });
+  input.closest('.dd').appendChild(ul); input.setAttribute('aria-expanded', 'true'); combo = { id, active: -1 };
+}
+function closeCombo() {
+  document.querySelectorAll('.combo-menu').forEach(m => m.remove());
+  document.querySelectorAll('[role="combobox"]').forEach(i => { i.setAttribute('aria-expanded', 'false'); i.removeAttribute('aria-activedescendant'); });
+  combo = { id: null, active: -1 };
+}
+function moveComboActive(id, d) {
+  const opts = [...document.querySelectorAll('#' + id + '-menu [role="option"]')]; if (!opts.length) return;
+  combo.active = (combo.active + d + opts.length) % opts.length;
+  opts.forEach((o, i) => o.setAttribute('aria-selected', String(i === combo.active)));
+  opts[combo.active].scrollIntoView({ block: 'nearest' });
+  document.getElementById(id).setAttribute('aria-activedescendant', opts[combo.active].id);
+}
+function chooseCombo(id, value) {
+  const cfg = COMBOS[id];
+  ui.form[cfg.field] = value; closeCombo();
+  const input = document.getElementById(id); input.value = value;
+  clearFieldError(id, cfg.field); input.focus();
+  announce((cfg.field === 'product' ? 'Product ' : 'Country ') + (value || 'not specified') + (cfg.field === 'product' && value && !PREDEFINED_PRODUCTS.concat(state.previouslyUsedProducts).some(p => norm(p) === norm(value)) ? ', new product' : ''));
+}
+function clearFieldError(id, field) {
+  if (!ui.errors[field]) return; delete ui.errors[field];
+  const input = document.getElementById(id); input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby');
+  input.closest('.field').classList.remove('invalid'); const er = document.getElementById('err-' + id); if (er) er.remove();
+}
+
+/* ---- delegated listeners (click for mouse/keyboard, pointerdown for reliable outside-tap on iOS) ---- */
+document.addEventListener('pointerdown', ev => {
+  if (openMenuEl && !ev.target.closest('.menu') && !ev.target.closest('[data-act="select"]')) closeMenu(false);
+  if (combo.id && !ev.target.closest('.combo-menu') && !ev.target.closest('.field.combo')) closeCombo();
+});
+scr.addEventListener('click', ev => {
+  const comboField = ev.target.closest('.field.combo');
+  if (comboField) {
+    const inp = comboField.querySelector('input'); if (document.activeElement !== inp) inp.focus();
+    if (combo.id !== inp.id) openCombo(inp.id); return;
+  }
+  /* rev 6 (A6-13): a tap anywhere on a text field (including its padding) focuses it, so the whole 44 px field is the target */
+  const textField = ev.target.closest('.field');
+  if (textField && !ev.target.closest('input')) { const inp = textField.querySelector('input'); if (inp) { inp.focus(); return; } }
+  const el = ev.target.closest('[data-act]'); if (!el || !view.contains(el) || el.disabled || el.closest('[inert]')) return;
+  const fn = ACTIONS[el.dataset.act]; lastActKey = el.dataset.fk || null; if (fn) fn(el); lastActKey = null;
+});
+scr.addEventListener('input', ev => {
+  if (!ui.form) return;
+  const cfg = COMBOS[ev.target.id];
+  if (cfg) { ui.form[cfg.field] = ev.target.value; if (cfg.field === 'product' ? clean(ev.target.value) : true) clearFieldError(ev.target.id, cfg.field); openCombo(ev.target.id); }
+  if (ev.target.id === 'f-brand') ui.form.brand = ev.target.value;
+  if (ev.target.id === 'f-qty') {   // F5-4: typed amount; validated on save
+    ui.form.qtyText = ev.target.value; ui.form.quantity = parseQty(ev.target.value);
+    const q = ui.form.quantity, mn = byKey('minus'), pl = byKey('plus');
+    if (mn) mn.disabled = !(q > QTY_STEP); if (pl) pl.disabled = q >= MAX_QUANTITY; clearFieldError('f-qty', 'quantity');
+  }
+});
+scr.addEventListener('focusout', ev => { if (COMBOS[ev.target.id]) setTimeout(() => { if (document.activeElement !== ev.target && combo.id === ev.target.id) closeCombo(); }, 0); });
+document.addEventListener('keydown', ev => {
+  const t = ev.target;
+  if (t && COMBOS[t.id]) {
+    const open = combo.id === t.id;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); if (!open) openCombo(t.id); moveComboActive(t.id, ev.key === 'ArrowDown' ? 1 : -1); return; }
+    if (ev.key === 'Enter') {                       // rev 2: Enter picks the highlighted suggestion, otherwise submits the form
+      ev.preventDefault();
+      if (open && combo.active >= 0) { chooseCombo(t.id, document.querySelectorAll('#' + t.id + '-menu [role="option"]')[combo.active].dataset.value); return; }
+      closeCombo(); submitCurrentForm(); return;
+    }
+    if (ev.key === 'Escape' && open) { ev.preventDefault(); ev.stopPropagation(); closeCombo(); return; }
+  }
+  if (t && (t.id === 'f-brand' || t.id === 'f-qty') && ev.key === 'Enter') { ev.preventDefault(); submitCurrentForm(); return; }
+  if (openMenuEl && openMenuEl.contains(t)) {
+    const opts = [...openMenuEl.querySelectorAll('button')], i = opts.indexOf(t);
+    const go = n => { ev.preventDefault(); opts[(n + opts.length) % opts.length].focus(); };
+    if (ev.key === 'ArrowDown') return go(i + 1);
+    if (ev.key === 'ArrowUp') return go(i - 1);
+    if (ev.key === 'Home') return go(0);
+    if (ev.key === 'End') return go(opts.length - 1);
+    if (ev.key === 'Tab') { closeMenu(false); return; }
+  }
+  if (ev.key === 'Escape') {
+    if (openMenuEl) { ev.preventDefault(); closeMenu(true); return; }
+    if (current && current.dialog && scr.contains(t)) { ev.preventDefault(); current.cancel(); return; }
+  }
+  if (ev.key === 'Tab' && current && current.dialog && scr.contains(t)) {   // keep focus inside the dialog
+    const f = [...view.querySelectorAll('button:not([disabled]), input:not([disabled])')].filter(x => x.offsetParent !== null && !x.closest('[inert]'));
+    if (!f.length) return;
+    if (ev.shiftKey && (t === f[0] || !f.includes(t))) { ev.preventDefault(); f[f.length - 1].focus(); }
+    else if (!ev.shiftKey && t === f[f.length - 1]) { ev.preventDefault(); f[0].focus(); }
+  }
+});
+/* rev 6 (A6-15): keep the bottom zone pinned unless it would cover more than 40 % of the screen (largest text sizes) */
+function fitDock() {
+  const d = view.querySelector('.dock');
+  if (d) { d.classList.remove('dock-static'); if (d.offsetHeight > window.innerHeight * 0.4) d.classList.add('dock-static'); }
+  document.documentElement.style.scrollPaddingBottom = (d && !d.classList.contains('dock-static') ? d.offsetHeight : 0) + 'px';
+  /* A6-18 */
+  scr.classList.toggle('big-text', parseFloat(getComputedStyle(scr).fontSize) > 16 * 1.2);
+  /* A6-17: once tab labels are enlarged (more than 1.2 × the normal 14 px), move the unread badge to the side of the bell away from the label */
+  view.querySelectorAll('.tab-ic .tab-badge').forEach(bd => {
+    const label = bd.closest('.tab').querySelector('.tab-ic + span');
+    bd.classList.toggle('badge-start', !!label && parseFloat(getComputedStyle(label).fontSize) > 14 * 1.2);
+  });
+}
+window.addEventListener('resize', fitDock);
+
+/* =====================================================================
+   7. FACILITATOR RESET (outside the app frame)
+   ===================================================================== */
+document.getElementById('facil-reset').addEventListener('click', () => {
+  state = createInitialData(); ui = createInitialUi(); lastScreen = null; hideToast(); render(); window.scrollTo(0, 0);
+  const msg = document.getElementById('facil-msg');
+  msg.textContent = 'Initial (empty) household restored at ' + fmtClock(new Date()) + '.';
+});
+
+if (/[?&]facilitator\b/.test(location.search)) document.body.classList.add('show-facil');   // show the facilitator panel on phones
+render();
+
+</script>
+</body>
+</html>
